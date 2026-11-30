@@ -316,15 +316,30 @@ details.card summary{cursor:pointer;font-weight:700;color:#174e49;min-height:var
 .time-pair select{width:100%;min-width:0}
 input[type=date]{-webkit-appearance:none;appearance:none;width:100%;min-width:0;min-height:var(--tap);display:block;text-align:left;background:#fff}
 input[type=date]::-webkit-date-and-time-value{text-align:left}
-.add-tile{display:flex;align-items:center;gap:12px;width:100%;margin:12px 0 0;padding:14px;border:2px dashed #9cc7bf;border-radius:14px;background:#f4faf8;color:#174e49;text-align:left;min-height:64px}
-.add-tile strong{display:block;font-size:15px}
-.add-tile small{display:block;font-size:12px;color:#5d716c;font-weight:500;margin-top:2px}
+.add-tile{display:flex;align-items:center;justify-content:flex-start;gap:12px;width:100%;margin:14px 0 0;padding:12px 14px;border:2px dashed #9cc7bf;border-radius:14px;background:#f4faf8;color:#174e49;text-align:left;min-height:64px;font-weight:600}
+.add-tile .add-text{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left}
+.add-tile strong{font-size:15px;line-height:1.25}
+.add-tile small{font-size:12px;line-height:1.3;color:#5d716c;font-weight:500}
 .add-tile:active{background:#e2f2ee}
-.add-plus{flex:0 0 36px;height:36px;border-radius:50%;background:var(--teal);color:#fff;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700}
-.subcard+.add-tile,.add-tile+.subcard{margin-top:12px}
-.quick-photos.in-box{margin:8px 0 12px}
+.add-plus{flex:0 0 36px;width:36px;height:36px;border-radius:50%;background:var(--teal);color:#fff;display:flex;align-items:center;justify-content:center;font-size:22px;line-height:1;font-weight:700}
+.add-tile.compact{min-height:54px;padding:10px 12px;margin-top:12px;background:#fff}
+.add-tile.compact .add-plus{flex-basis:30px;width:30px;height:30px;font-size:19px}
+.add-tile.compact strong{font-size:14px}
+.item{background:#fff;border:1px solid #e1ece8;border-radius:12px;padding:12px;display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0}
+.subcard,.stack,.obs-card{min-width:0}
+.stack{grid-template-columns:minmax(0,1fr)}
+.picker-buttons>*{flex:1 1 0;min-width:0;padding-left:8px;padding-right:8px}
+@media(max-width:380px){.subcard{padding:10px}.item{padding:10px}.picker-thumb{flex-basis:72px;height:72px}.picker{gap:8px}}
+.item-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.item-num{font-size:13px;font-weight:700;color:#174e49;background:#e5f2ef;border-radius:8px;padding:3px 9px}
+.item .field{margin:0}
+.count-pill{font-size:12px;font-weight:700;color:#174e49;background:#e5f2ef;border-radius:10px;padding:2px 9px}
+.subhead strong{font-size:14px;color:#174e49}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.quick-photos.in-box{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 0}
+.quick-photos.in-box .file-button{width:100%}
 .obs-wrap{position:relative;overflow:hidden}
-.obs-pull{position:absolute;top:0;bottom:0;right:0;width:0;opacity:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;overflow:hidden;border-radius:14px;background:#e2f2ee;color:#174e49;font-size:12px;font-weight:700;text-align:center;pointer-events:none;white-space:pre-line;line-height:1.2}
+.obs-pull{position:absolute;top:0;bottom:0;right:0;width:0;opacity:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;overflow:hidden;border-radius:14px;background:#e2f2ee;color:#174e49;font-size:12px;font-weight:700;text-align:center;pointer-events:none;white-space:pre-line;line-height:1.2;visibility:hidden}
 .obs-pull .pull-plus{width:34px;height:34px;border-radius:50%;border:2px solid var(--teal);display:flex;align-items:center;justify-content:center;font-size:22px;transition:transform .15s}
 .obs-pull.ready{background:var(--teal);color:#fff}
 .obs-pull.ready .pull-plus{border-color:#fff;transform:scale(1.15) rotate(90deg)}
@@ -640,7 +655,7 @@ function choiceSelect(category,path,label){
 function renderChoiceOptions(){
   document.querySelectorAll("[data-choice-list]").forEach(node=>{
     const options=FIXED_CHOICES[node.dataset.choiceList] || savedChoices[node.dataset.choiceList];
-    const placeholder=node.dataset.choiceList==="progress"?"Insert saved progress text":"Choose an option or type below";
+    const placeholder=node.dataset.choiceList==="progress"?"Insert saved text":"Pick a saved option";
     node.replaceChildren(new Option(options.length?placeholder:"No saved choices yet",""));
     options.forEach(value=>node.add(new Option(value,value)));
     if(node.dataset.choiceTarget)node.value=options.includes(getValue(node.dataset.choiceTarget))?getValue(node.dataset.choiceTarget):"";
@@ -653,7 +668,7 @@ function renderChoiceOptions(){
 // ── Detail fields ──
 const fields=[
   ["details.title","Inspection type / folder title","e.g. Lift pit base pre-pour","span2"],
-  ["details.date","Inspection date","dd/mm/yyyy",""],["details.representative","Site representative","",""],
+  ["details.date","Inspection date","dd/mm/yyyy",""],["details.representative","Site representative","Or type a name",""],
   ["details.times","Arrival and departure","",""],
   ["details.employees","Employees on site","e.g. 10+",""],["details.weather","Weather / conditions","e.g. Sunny",""],
   ["text.progress","Progress and site activities","","span2","textarea"],
@@ -814,12 +829,13 @@ document.addEventListener("keydown",e=>{
 });
 
 // ── Observations ──
+const addTile=(attr,title,sub,compact)=>`<button type="button" class="add-tile${compact?" compact":""}" ${attr}><span class="add-plus" aria-hidden="true">+</span><span class="add-text"><strong>${esc(title)}</strong><small>${esc(sub)}</small></span></button>`;
 function renderObservations(){
   el("observation-list").innerHTML=draft.observations.map((o,i)=>`<article class="card obs-card">
     <div class="obs-top"><span class="obs-title">Observation ${i+1}</span><button type="button" class="small danger" data-remove-observation="${i}">Remove</button></div>
     <div class="field"><label for="obs-${i}">What did you observe?</label><textarea id="obs-${i}" data-bind="observations.${i}.description" placeholder="Describe the finding..."></textarea></div>
-    ${o.has_actions?`<div class="subcard"><div class="subhead"><strong>Actions to close out</strong><button type="button" class="small" data-add-action="${i}">+ Action</button></div><div class="stack">${o.actions.map((a,j)=>`<div class="grid"><div class="field span2"><label for="action-${i}-${j}">Action ${j+1}</label><div class="input-line"><textarea id="action-${i}-${j}" class="compact" rows="2" data-bind="observations.${i}.actions.${j}.text" placeholder="What needs to happen?"></textarea><button type="button" class="small danger" data-remove-action="${i},${j}">Remove</button></div></div><div class="field span2"><label for="method-${i}-${j}">Close-out method</label>${choiceSelect("closeout_method",`observations.${i}.actions.${j}.method`,"close-out method")}<input id="method-${i}-${j}" type="text" data-bind="observations.${i}.actions.${j}.method" placeholder="e.g. Provide photos"><button type="button" class="small" data-save-choice="closeout_method" data-choice-path="observations.${i}.actions.${j}.method">Save choice</button></div></div>`).join("") || ''}</div></div>`:`<button type="button" class="add-tile" data-quick-action="${i}"><span class="add-plus">+</span><span><strong>Add actions</strong><small>Tap to add an action to close out</small></span></button>`}
-    ${o.has_photos?`<div class="subcard"><div class="subhead"><strong>Referenced photos</strong><button type="button" class="small" data-add-photo="${i}">+ Reference</button></div><div class="quick-photos in-box"><label class="file-button small">📷 Take photo<input type="file" accept="image/*" capture="environment" data-observation-camera="${i}" aria-label="Take photo for observation ${i+1}"></label><label class="file-button small">+ Photo library<input type="file" accept="image/*" multiple data-observation-library="${i}" aria-label="Choose photos for observation ${i+1}"></label></div><div class="stack">${o.photos.map((p,j)=>`<div class="grid"><div class="field span2"><div class="subhead"><span class="label">Photo reference ${j+1}</span><button type="button" class="small danger" data-remove-photo="${i},${j}">Remove</button></div><div class="picker" data-picker="observations.${i}.photos.${j}.source"></div></div><div class="field span2"><label for="caption-${i}-${j}">Caption</label><input id="caption-${i}-${j}" type="text" data-bind="observations.${i}.photos.${j}.caption" placeholder="Describe the photo"></div></div>`).join("") || ''}</div></div>`:`<button type="button" class="add-tile" data-quick-photo="${i}"><span class="add-plus">+</span><span><strong>Add photos</strong><small>Tap to take, choose or reference photos</small></span></button>`}
+    ${o.has_actions?`<div class="subcard"><div class="subhead"><strong>Actions to close out</strong><span class="count-pill">${o.actions.length}</span></div><div class="stack">${o.actions.map((a,j)=>`<div class="item"><div class="item-head"><span class="item-num">Action ${j+1}</span><button type="button" class="small danger" data-remove-action="${i},${j}" aria-label="Remove action ${j+1}">Remove</button></div><div class="field"><label for="action-${i}-${j}" class="sr-only">Action ${j+1}</label><textarea id="action-${i}-${j}" class="compact" rows="2" data-bind="observations.${i}.actions.${j}.text" placeholder="What needs to happen?"></textarea></div><div class="field"><label for="method-${i}-${j}">Close-out method</label>${choiceSelect("closeout_method",`observations.${i}.actions.${j}.method`,"close-out method")}<input id="method-${i}-${j}" type="text" data-bind="observations.${i}.actions.${j}.method" placeholder="e.g. Provide photos"><button type="button" class="small" data-save-choice="closeout_method" data-choice-path="observations.${i}.actions.${j}.method">Save choice</button></div></div>`).join("")}</div>${addTile(`data-add-action="${i}"`,"Add another action","Tap to add another action to close out",true)}</div>`:addTile(`data-quick-action="${i}"`,"Add actions","Tap to add an action to close out")}
+    ${o.has_photos?`<div class="subcard"><div class="subhead"><strong>Photos for this observation</strong><span class="count-pill">${o.photos.length}</span></div><div class="stack">${o.photos.map((p,j)=>`<div class="item"><div class="item-head"><span class="item-num">Photo ${j+1}</span><button type="button" class="small danger" data-remove-photo="${i},${j}" aria-label="Remove photo ${j+1} from this observation">Remove</button></div><div class="picker" data-picker="observations.${i}.photos.${j}.source"></div><div class="field"><label for="caption-${i}-${j}">Caption</label><input id="caption-${i}-${j}" type="text" data-bind="observations.${i}.photos.${j}.caption" placeholder="Describe the photo"></div></div>`).join("")}</div>${addTile(`data-add-photo="${i}"`,"Add another photo","Take, choose or pick an attached photo",true)}<div class="quick-photos in-box"><label class="file-button small">📷 Camera<input type="file" accept="image/*" capture="environment" data-observation-camera="${i}" aria-label="Take photo for observation ${i+1}"></label><label class="file-button small">🖼 Library<input type="file" accept="image/*" multiple data-observation-library="${i}" aria-label="Choose photos for observation ${i+1}"></label></div></div>`:addTile(`data-quick-photo="${i}"`,"Add photos","Take, choose or pick an attached photo")}
   </article>`).join("") || '<div class="card empty">Add an observation to start writing.</div>';
   syncFields();
   obsIndex=Math.min(Math.max(0,obsIndex),Math.max(0,draft.observations.length-1));
@@ -854,7 +870,7 @@ const atLastCard=()=>obsIndex>=draft.observations.length-1&&obsTrack.scrollLeft+
 function setPull(dx){
   const d=Math.max(0,dx),eased=d<PULL_AT?d*0.6:PULL_AT*0.6+(d-PULL_AT)*0.25,ready=d>=PULL_AT;
   obsTrack.style.transform=d?`translateX(${-eased}px)`:"";
-  const box=el("obs-pull");box.style.opacity=d?Math.min(1,d/40):0;box.style.width=`${Math.max(0,eased-6)}px`;
+  const box=el("obs-pull");box.style.opacity=d?Math.min(1,d/40):0;box.style.visibility=d?"visible":"hidden";box.style.width=`${Math.max(0,eased-6)}px`;
   box.classList.toggle("ready",ready);el("obs-pull-text").textContent=ready?"Let go\nto add":"Keep\npulling";
   if(ready&&pull&&!pull.buzzed){pull.buzzed=true;navigator.vibrate?.(15);}
   if(!ready&&pull)pull.buzzed=false;
@@ -1013,10 +1029,10 @@ document.addEventListener("click",event=>{
   if(b.id==="add-observation"){draft.observations.push(blankObservation());obsIndex=draft.observations.length-1;renderObservations();update();goToObs(obsIndex,true);}
   if(b.dataset.quickAction!==undefined){const o=draft.observations[b.dataset.quickAction];o.has_actions=true;o.actions.push({text:"",method:""});renderObservations();update();el(`action-${b.dataset.quickAction}-${o.actions.length-1}`)?.focus();}
   if(b.dataset.removeObservation!==undefined){draft.observations.splice(Number(b.dataset.removeObservation),1);renderObservations();update();}
-  if(b.dataset.quickPhoto!==undefined){const o=draft.observations[b.dataset.quickPhoto];o.has_photos=true;if(!o.photos.length)o.photos.push({source:"",caption:""});renderObservations();update();}
-  if(b.dataset.addAction!==undefined){draft.observations[b.dataset.addAction].actions.push({text:"",method:""});renderObservations();update();}
+  if(b.dataset.quickPhoto!==undefined){const i=b.dataset.quickPhoto,o=draft.observations[i];o.has_photos=true;if(!o.photos.length)o.photos.push({source:"",caption:""});renderObservations();update();openSheet(`observations.${i}.photos.${o.photos.length-1}.source`);}
+  if(b.dataset.addAction!==undefined){const i=b.dataset.addAction,o=draft.observations[i];o.actions.push({text:"",method:""});renderObservations();update();el(`action-${i}-${o.actions.length-1}`)?.focus();}
   if(b.dataset.removeAction!==undefined){const [i,j]=pair(b.dataset.removeAction);draft.observations[i].actions.splice(j,1);if(!draft.observations[i].actions.length)draft.observations[i].has_actions=false;renderObservations();update();}
-  if(b.dataset.addPhoto!==undefined){draft.observations[b.dataset.addPhoto].photos.push({source:"",caption:""});renderObservations();update();}
+  if(b.dataset.addPhoto!==undefined){const i=b.dataset.addPhoto,o=draft.observations[i];let j=o.photos.findIndex(p=>!p.source);if(j<0){o.photos.push({source:"",caption:""});j=o.photos.length-1;}renderObservations();update();openSheet(`observations.${i}.photos.${j}.source`);}
   if(b.dataset.removePhoto!==undefined){const [i,j]=pair(b.dataset.removePhoto);draft.observations[i].photos.splice(j,1);if(!draft.observations[i].photos.length)draft.observations[i].has_photos=false;renderObservations();update();}
 });
 
