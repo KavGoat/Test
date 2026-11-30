@@ -1,0 +1,890 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SIR Studio">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#102e30">
+<title>SIR Draft Studio</title>
+<style>
+:root{
+  font-family:-apple-system,"SF Pro Text","Segoe UI",system-ui,sans-serif;
+  color:#1b292e;background:#edf2f2;
+  font-size:16px;
+  --teal:#126e66;--muted:#607373;--border:#d9e3e1;
+  --tap:44px;
+  --safe-b:env(safe-area-inset-bottom,0px);
+  --safe-l:env(safe-area-inset-left,0px);
+  --safe-r:env(safe-area-inset-right,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:rgba(18,110,102,.12)}
+body{margin:0;-webkit-text-size-adjust:100%}
+button,input,textarea,select{font:inherit;border-radius:10px}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #78c9bd;outline-offset:2px}
+button:active{transform:scale(.97);transition:transform .08s}
+
+/* ── Header ── */
+.top{background:#102e30;color:white;padding:16px calc(16px + var(--safe-l)) 16px calc(16px + var(--safe-r));display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{display:flex;align-items:center;gap:12px}
+.mark{width:40px;height:40px;border-radius:12px;background:#a5e3d3;color:#123d3a;display:grid;place-items:center;font-weight:800;font-size:15px;flex-shrink:0}
+.brand h1{font-size:18px;margin:0;line-height:1.2}.brand p{margin:2px 0 0;color:#b9d1cc;font-size:12px}
+.top-actions{display:flex;gap:8px;flex-wrap:wrap}
+
+/* ── Buttons — all ≥44px tap targets ── */
+button,.file-button{
+  border:1px solid #cad9d6;background:#fff;color:#25433e;
+  padding:12px 16px;border-radius:10px;font-weight:600;font-size:15px;
+  min-height:var(--tap);min-width:var(--tap);
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  line-height:1.3;
+}
+.top button,.top .file-button{background:#244a49;color:white;border-color:#446663}
+.top .primary{background:#a5e3d3;color:#163d39;border-color:#a5e3d3}
+.file-button{position:relative;overflow:hidden}
+.file-button input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}
+.ghost{background:transparent}
+.danger{color:#a44949}
+.small{padding:10px 12px;font-size:14px;min-height:var(--tap)}
+
+/* ── Notice ── */
+.notice{padding:12px calc(16px + var(--safe-l));background:#e4f3ef;color:#335e56;font-size:13px;border-bottom:1px solid #cfe5de;line-height:1.5}
+.notice strong{color:#124f48}
+
+/* ── Layout ── */
+.workspace{display:grid;grid-template-columns:1fr;min-height:0}
+.editor,.preview-pane{overflow:visible}
+.editor{padding:20px calc(16px + var(--safe-l)) calc(90px + var(--safe-b)) calc(16px + var(--safe-r))}
+.preview-pane{padding:20px calc(16px + var(--safe-l)) calc(90px + var(--safe-b)) calc(16px + var(--safe-r));background:#dde6e5}
+
+/* ── Section nav — horizontal scroll with snap ── */
+.section-nav{
+  display:flex;gap:8px;margin:0 calc(-16px - var(--safe-l)) 20px calc(-16px - var(--safe-r));
+  padding:10px calc(16px + var(--safe-l));
+  overflow-x:auto;-webkit-overflow-scrolling:touch;
+  scroll-snap-type:x proximity;
+  position:sticky;top:0;z-index:2;background:#edf2f2;
+}
+.section-nav::-webkit-scrollbar{display:none}
+.section-nav a{
+  color:#40605c;background:white;text-decoration:none;
+  padding:10px 16px;border:1px solid var(--border);border-radius:22px;
+  font-size:14px;font-weight:600;white-space:nowrap;
+  min-height:var(--tap);display:flex;align-items:center;
+  scroll-snap-align:start;flex-shrink:0;
+}
+.section-nav a:active{background:#e8f5f1;border-color:var(--teal);color:var(--teal)}
+
+/* ── Cards & fields ── */
+.heading{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:14px}
+.heading h2{margin:0;font-size:20px;letter-spacing:-.3px}
+.heading p{margin:4px 0 0;color:var(--muted);font-size:13px}
+.section{scroll-margin-top:60px;margin-bottom:24px}
+.card{background:white;border:1px solid var(--border);border-radius:14px;padding:18px;box-shadow:0 2px 8px #17372d08}
+.grid{display:grid;grid-template-columns:1fr;gap:14px}
+.span2{grid-column:auto}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label,.label{font-size:13px;font-weight:700;color:#415853}
+.field small,.hint{color:#71827e;font-size:12px;line-height:1.5}
+
+/* ── Inputs — 16px prevents iOS zoom ── */
+input[type=text],input[type=date],input[type=time],textarea,select{
+  width:100%;border:1px solid #ccdad7;border-radius:10px;
+  background:#fbfdfc;color:#213b37;
+  padding:12px;font-size:16px;
+  min-height:var(--tap);
+  -webkit-appearance:none;appearance:none;
+}
+select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23607373' stroke-width='2' fill='none'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:32px}
+textarea{resize:vertical;min-height:88px}
+input::placeholder,textarea::placeholder{color:#9aa9a5}
+.input-line{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap}
+.input-line input,.input-line select{flex:1;min-width:0}
+
+/* ── Observations ── */
+.obs-card{margin-top:14px}
+.obs-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px;flex-wrap:wrap}
+.obs-title{font-weight:750;color:#174e49;font-size:16px}
+.pill{display:inline-block;color:#217368;background:#e8f5f1;border-radius:22px;padding:5px 12px;font-size:12px;font-weight:700}
+.subcard{margin-top:14px;padding:14px;background:#f6faf8;border:1px solid #e1ece8;border-radius:12px}
+.subhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:8px;flex-wrap:wrap}
+.subhead strong{font-size:13px}
+.stack{display:grid;gap:12px}
+
+/* ── Toggles — large touch area ── */
+.toggle{
+  display:flex;align-items:center;gap:10px;color:#365b54;font-weight:600;
+  margin-top:14px;padding:8px 0;min-height:var(--tap);font-size:15px;
+}
+.toggle input[type=checkbox]{
+  width:22px;height:22px;accent-color:var(--teal);
+  margin:0;flex-shrink:0;
+}
+
+/* ── Sources / photos ── */
+.source{margin-top:12px}
+.thumb-status{font-size:12px;color:#71827e;margin-top:6px}
+.empty{font-size:13px;color:#758883;padding:8px 0}
+.save-status{font-size:12px;color:#c1d9d4;align-self:center}
+.source .input-line input[readonly]{background:#eef6f3}
+.storage-warning{color:#8c442b}
+.quick-photos{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.quick-photos .file-button{min-height:var(--tap);font-size:15px}
+.photo-name{font-weight:600;overflow-wrap:anywhere}
+
+/* ── Preview ── */
+.preview-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 auto 15px;max-width:690px}
+.preview-head h2{margin:0;font-size:16px}
+.preview-head p{margin:3px 0 0;font-size:12px;color:#647875}
+.preview-badge{border-radius:18px;background:#fff;padding:6px 12px;color:#4c6a65;font-size:12px}
+.sheet{background:white;box-shadow:0 7px 26px #304d4830;max-width:690px;margin:auto;padding:20px 14px 30px;min-height:400px;font:10px Arial,sans-serif;color:#1d252c;border-radius:8px;overflow-x:auto}
+.doc-logo{font-size:22px;color:#ed3d31;font-weight:800;letter-spacing:-1px;margin-bottom:20px}
+.doc-title{font-size:15px;color:#eb4135;margin-bottom:16px}
+.doc-table{width:100%;border-collapse:collapse;table-layout:fixed;margin-bottom:10px}
+.doc-table td,.doc-table th{border:1px solid #737979;padding:3px 5px;text-align:left;vertical-align:top;white-space:pre-wrap;overflow-wrap:anywhere}
+.doc-table th{font-weight:700}
+.doc-table ol{margin:4px 0;padding-left:23px}
+.doc-table li{padding-left:0;margin:2px 0}
+.doc-table p{margin:0 0 5px}
+.doc-table p:last-child{margin-bottom:0}
+.doc-photo-grid{display:grid;grid-template-columns:1fr 1fr}
+.doc-photo{border:1px solid #888;margin:0 -1px -1px 0;text-align:center}
+.doc-photo-visual{height:110px;display:flex;align-items:center;justify-content:center;background:#f4f7f6;color:#778783;padding:8px;overflow:hidden}
+.doc-photo-visual img{max-width:100%;max-height:100%;object-fit:contain}
+.doc-photo-caption{border-top:1px solid #888;min-height:21px;padding:4px;overflow-wrap:anywhere}
+.preview-warning{font-size:12px;color:#7a6150;margin:14px auto;max-width:690px;line-height:1.5}
+
+/* ── View controls — desktop only ── */
+.view-controls{display:none}
+
+/* ── Mobile nav — always visible on small screens ── */
+.mobile-nav{
+  display:flex;position:fixed;z-index:5;bottom:0;left:0;right:0;
+  gap:6px;
+  padding:8px calc(12px + var(--safe-l)) calc(8px + var(--safe-b)) calc(12px + var(--safe-r));
+  background:#fff;border-top:1px solid var(--border);
+  box-shadow:0 -4px 16px #17372d18;
+}
+.mobile-nav button{flex:1;min-height:var(--tap);font-size:15px}
+.mobile-nav button[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:#fff}
+
+/* ── Download banner ── */
+.download-ready{display:block;padding:14px calc(16px + var(--safe-l));background:#fff4d8;color:#543d11;font-size:14px;line-height:1.5}
+.download-ready[hidden]{display:none}
+.download-ready a{font-weight:700;color:#126e66;min-height:var(--tap);display:inline-flex;align-items:center}
+
+/* ── View states ── */
+.view-edit .preview-pane,.view-preview .editor{display:none}
+
+/* ── Desktop ── */
+@media(min-width:761px){
+  :root{font-size:14px}
+  .workspace{grid-template-columns:minmax(430px,1fr) minmax(470px,1fr);height:calc(100vh - 105px);min-height:500px}
+  .editor,.preview-pane{overflow:auto}
+  .editor{padding:24px 28px 55px;border-right:1px solid #d5e0de}
+  .preview-pane{padding:22px 30px 60px}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .span2{grid-column:1/-1}
+  .top{padding:18px 30px}
+  .notice{padding:10px 30px}
+  .section-nav{margin:0 0 20px;padding:0;position:static;background:transparent;flex-wrap:wrap}
+  .section{scroll-margin-top:12px}
+  .sheet{padding:45px 48px 55px;min-height:800px;border-radius:0}
+  .mobile-nav{display:none}
+  .view-controls{display:flex;gap:6px;align-items:center;padding:10px 30px;background:#fff;border-bottom:1px solid var(--border)}
+  .view-controls button[aria-pressed=true]{background:var(--teal);color:white;border-color:var(--teal)}
+  .view-split .workspace{grid-template-columns:minmax(430px,1fr) minmax(470px,1fr)}
+  .view-edit .workspace,.view-preview .workspace{grid-template-columns:1fr}
+  .download-ready{padding:12px 30px}
+  input[type=text],input[type=date],input[type=time],textarea,select{font-size:14px;min-height:37px;padding:9px 10px}
+  .small{padding:6px 9px;font-size:12px;min-height:34px}
+  button,.file-button{padding:9px 13px;font-size:14px;min-height:34px}
+  .doc-photo-visual{height:170px}
+}
+
+/* ── Skip link (screen-reader) ── */
+.skip-link{
+  position:absolute;top:-100px;left:16px;
+  background:var(--teal);color:white;padding:12px 20px;border-radius:8px;
+  font-weight:700;z-index:100;text-decoration:none;
+}
+.skip-link:focus{top:8px}
+
+/* ── Visually hidden (screen-reader only) ── */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+</style>
+</head>
+<body>
+
+<!-- Skip to main content for keyboard/VoiceOver users -->
+<a href="#editor-start" class="skip-link">Skip to editor</a>
+
+<header class="top" role="banner">
+  <div class="brand">
+    <div class="mark" aria-hidden="true">SIR</div>
+    <div>
+      <h1>SIR Draft Studio</h1>
+      <p>Write clearly. Review as you go.</p>
+    </div>
+  </div>
+  <div class="top-actions">
+    <span id="save-status" class="save-status" role="status" aria-live="polite"></span>
+    <button id="new-draft" type="button" aria-label="Start a new blank draft">New draft</button>
+    <label class="file-button" aria-label="Import a saved draft file">
+      Import
+      <input id="import" type="file" accept=".txt,.json,application/json" aria-label="Choose draft file to import">
+    </label>
+    <button id="export-text" type="button" aria-label="Export draft as text only, without photos">Text only</button>
+    <button id="export" class="primary" type="button" aria-label="Export draft with photos as ZIP file">Export ZIP ↓</button>
+  </div>
+</header>
+
+<div class="notice" role="note">
+  <strong>Draft only.</strong> This page does not file reports. Text and attached photos stay in this browser, but browser data can be cleared. Export the ZIP regularly and import it in the SIR filer.
+</div>
+
+<div id="download-ready" class="download-ready" hidden role="alert">
+  <a id="download-bundle" download="SIR draft with photos.zip">Download prepared ZIP</a> — this is a snapshot; prepare a new ZIP after further edits.
+</div>
+
+<nav class="view-controls" aria-label="View mode">
+  <span class="label">View</span>
+  <button type="button" data-view="edit">Editor</button>
+  <button type="button" data-view="split">Editor + preview</button>
+  <button type="button" data-view="preview">Preview</button>
+</nav>
+
+<main class="workspace">
+<div class="editor" role="form" aria-label="Inspection draft editor">
+  <div id="editor-start" tabindex="-1" class="sr-only">Editor starts here</div>
+
+  <nav class="section-nav" aria-label="Jump to section">
+    <a href="#details">01 Details</a>
+    <a href="#photos">02 Photos</a>
+    <a href="#observations">03 Observations</a>
+    <a href="#recommendation">04 Recommendation</a>
+  </nav>
+
+  <section class="section" id="details" aria-labelledby="details-heading">
+    <div class="heading">
+      <div>
+        <h2 id="details-heading">Inspection details</h2>
+        <p>The essential details at the top of your report.</p>
+      </div>
+      <span class="pill" aria-hidden="true">01</span>
+    </div>
+    <div class="card grid" id="details-fields"></div>
+  </section>
+
+  <section class="section" id="photos" aria-labelledby="photos-heading">
+    <div class="heading">
+      <div>
+        <h2 id="photos-heading">Inspection photos</h2>
+        <p>All listed paths are filed; only referenced photos appear in the report.</p>
+      </div>
+      <span class="pill" id="photo-count" aria-live="polite">0 attached</span>
+    </div>
+    <div class="card">
+      <p class="hint">Take photos or choose them from your library. The first photo becomes the general view.</p>
+      <div class="quick-photos">
+        <label class="file-button" aria-label="Take a photo with your camera">
+          📷 Take photo
+          <input id="camera" type="file" accept="image/*" capture="environment" aria-label="Capture photo">
+        </label>
+        <label class="file-button" aria-label="Choose photos from your library">
+          + Photo library
+          <input id="library" type="file" accept="image/*" multiple aria-label="Select photos from library">
+        </label>
+      </div>
+      <div id="sources" role="list" aria-label="Attached photos"></div>
+      <button id="add-source" type="button" class="small" aria-label="Add a Windows file path for a photo">+ Add Windows photo path</button>
+      <button id="clear-unused" type="button" class="small" aria-label="Remove photos not in this draft from browser storage">Clear removed photos</button>
+      <p class="hint">Removed photos remain on this device until you clear them. Export old drafts first.</p>
+      <div class="grid" style="margin-top:16px">
+        <div class="field">
+          <label for="general-source">General view (Photo 1)</label>
+          <select id="general-source" data-bind="general.source" class="photo-select" aria-label="Choose which photo is the general view"></select>
+        </div>
+        <div class="field">
+          <label for="general-caption">General view caption</label>
+          <input id="general-caption" type="text" data-bind="general.caption" aria-label="Caption for the general view photo">
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="observations" aria-labelledby="observations-heading">
+    <div class="heading">
+      <div>
+        <h2 id="observations-heading">Observations &amp; actions</h2>
+        <p>Connect actions and photos to each finding.</p>
+      </div>
+      <button id="add-observation" type="button" class="small" aria-label="Add a new observation">+ Observation</button>
+    </div>
+    <div id="observation-list" role="list" aria-label="Observation list"></div>
+  </section>
+
+  <section class="section" id="recommendation" aria-labelledby="recommendation-heading">
+    <div class="heading">
+      <div>
+        <h2 id="recommendation-heading">Final recommendation</h2>
+        <p>Shown beneath the actions in the report.</p>
+      </div>
+      <span class="pill" aria-hidden="true">04</span>
+    </div>
+    <div class="card">
+      <div class="field">
+        <label for="recommendation-input">Recommendation</label>
+        <textarea id="recommendation-input" data-bind="recommendation" aria-describedby="rec-hint"></textarea>
+        <small id="rec-hint">If there are no actions and the default text is unchanged, the filer replaces it with "We have no objection to the works proceeding."</small>
+      </div>
+    </div>
+  </section>
+</div>
+
+<aside class="preview-pane" id="preview-panel" aria-label="Report preview">
+  <div class="preview-head">
+    <div>
+      <h2>Live report preview</h2>
+      <p>Updates as you write</p>
+    </div>
+    <span class="preview-badge">Approximate layout</span>
+  </div>
+  <div id="preview" class="sheet" aria-live="polite" aria-label="Preview of the generated report"></div>
+  <p class="preview-warning">Preview is illustrative, not an exact Word rendering. Page breaks, photo sizing, report number and formatting are determined by the filer.</p>
+</aside>
+</main>
+
+<nav class="mobile-nav" aria-label="Switch between editor and preview">
+  <button type="button" data-view="edit" aria-label="Show editor only">✎ Write</button>
+  <button type="button" data-view="preview" aria-label="Show report preview">▤ Preview</button>
+</nav>
+
+<script>
+"use strict";
+const OPEN = "Proceeding prior to resolving the actions above is at the contractor's risk.";
+const CLOSED = "We have no objection to the works proceeding.";
+const STORAGE = "sir-draft-studio-v1";
+const detailKeys = ["title","date","arrival","departure","representative","employees","weather","safety_board","scope","completed_by","owner","completion_date"];
+const textKeys = ["progress","safety_issues"];
+const blankObservation = () => ({description:"",has_actions:false,has_photos:false,actions:[],photos:[]});
+const today = () => { const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
+const formatDate = (iso) => { if(!iso) return ""; const m=iso.match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[3]}/${m[2]}/${m[1]}` : iso; };
+const parseOldDate = (val) => { const m=val.match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : val; };
+const initial = () => ({version:1,project:"",details:{title:"",date:today(),arrival:"",departure:"",representative:"",employees:"",weather:"",safety_board:"",scope:"",completed_by:"Kavindith Pulahinge",owner:"",completion_date:today()},text:{progress:"",safety_issues:"General trip hazards noted as expected. Site generally tidy."},recommendation:OPEN,sources:[],general:{source:"",caption:"General view"},observations:[blankObservation()]});
+const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const el = id => document.getElementById(id);
+let draft=initial(), photoUrls=new Map(), restoreFailed=false, saveAlerted=false;
+const pendingPhotoKeys=new Set();
+const photoName = path => path.startsWith("phone:") ? path.slice(path.indexOf(":",6)+1) : path;
+const extension = name => (name.match(/\.(jpe?g|png|heic|heif)$/i)||[])[1]?.toLowerCase();
+
+// ── Photo storage (IndexedDB) ──
+function openPhotos(){
+  return new Promise((resolve,reject)=>{
+    const request=indexedDB.open("sir-draft-photos-v1",1);
+    request.onupgradeneeded=()=>request.result.createObjectStore("photos");
+    request.onsuccess=()=>resolve(request.result);
+    request.onerror=()=>reject(request.error || new Error("Photo storage is unavailable"));
+    request.onblocked=()=>reject(new Error("Photo storage is blocked by another open editor"));
+  });
+}
+const photoDB=Promise.resolve().then(openPhotos);
+photoDB.catch(()=>{});
+
+async function photoGet(key){
+  const db=await photoDB;
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction("photos","readonly"),request=tx.objectStore("photos").get(key);
+    request.onsuccess=()=>resolve(request.result);
+    request.onerror=()=>reject(request.error);
+    tx.onabort=()=>reject(tx.error || new Error("Photo read failed"));
+  });
+}
+async function photoPut(key,file){
+  const db=await photoDB;
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction("photos","readwrite");
+    tx.objectStore("photos").put({blob:file,name:file.name},key);
+    tx.oncomplete=()=>resolve();
+    tx.onerror=()=>reject(tx.error || new Error("Photo save failed"));
+    tx.onabort=()=>reject(tx.error || new Error("Photo save failed"));
+  });
+}
+async function clearUnusedPhotos(){
+  const db=await photoDB;
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction("photos","readwrite"),store=tx.objectStore("photos"),request=store.getAllKeys();
+    let count=0;
+    request.onsuccess=()=>{for(const key of request.result)if(!draft.sources.includes(key)&&!pendingPhotoKeys.has(key)){store.delete(key);count++;}};
+    tx.oncomplete=()=>resolve(count);
+    tx.onerror=()=>reject(tx.error || new Error("Could not clear photos"));
+    tx.onabort=()=>reject(tx.error || new Error("Could not clear photos"));
+  });
+}
+function showPhoto(key,blob){
+  if(photoUrls.has(key))URL.revokeObjectURL(photoUrls.get(key));
+  photoUrls.set(key,URL.createObjectURL(blob));
+}
+async function restorePhotos(){
+  try{
+    const missing=[];
+    for(const source of draft.sources.filter(Boolean)){
+      const photo=await photoGet(source);
+      if(photo?.blob)showPhoto(source,photo.blob);
+      else if(source.startsWith("phone:"))missing.push(photoName(source));
+    }
+    renderSources();buildPreview();
+    if(missing.length)alert("These saved photos are missing from browser storage. Reattach them before export:\n\n"+missing.join("\n"));
+  }catch(error){alert(`Photo storage could not be opened: ${error.message}. Photos cannot be saved or exported until storage is available.`);}
+}
+async function addPhotos(files,observationIndex){
+  const activeDraft=draft;
+  const observation=observationIndex===undefined ? null : draft.observations[observationIndex];
+  if(observationIndex!==undefined && !observation)throw new Error("The observation no longer exists.");
+  for(const file of files){
+    if(!extension(file.name))throw new Error(`${file.name}: use a JPG, PNG, HEIC or HEIF photo.`);
+    if(!file.size || file.size>50*1024*1024)throw new Error(`${file.name}: the photo is empty or exceeds 50 MB.`);
+    const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
+    const source=`phone:${id}:${file.name}`;
+    pendingPhotoKeys.add(source);
+    try{
+      await photoPut(source,file);
+      if(draft!==activeDraft || (observation && !draft.observations.includes(observation)))
+        throw new Error("The draft or observation changed while the photo was saving. Please add the photo again.");
+      draft.sources.push(source);showPhoto(source,file);
+      if(!draft.general.source)draft.general.source=source;
+      if(observation){observation.has_photos=true;observation.photos.push({source,caption:""});}
+      refresh();
+    }finally{pendingPhotoKeys.delete(source);}
+  }
+}
+
+// ── Validation ──
+function exact(value, keys) { return value && typeof value==="object" && !Array.isArray(value) && Object.keys(value).length===keys.length && keys.every(k=>Object.hasOwn(value,k)); }
+function stringFields(value,keys){return exact(value,keys)&&keys.every(k=>typeof value[k]==="string");}
+function valid(data,allowEmptySources=false){
+  return exact(data,["version","project","details","text","recommendation","sources","general","observations"]) && data.version===1 &&
+    typeof data.project==="string" && typeof data.recommendation==="string" &&
+    stringFields(data.details,detailKeys) && stringFields(data.text,textKeys) &&
+    stringFields(data.general,["source","caption"]) && Array.isArray(data.sources) &&
+    data.sources.every(s=>typeof s==="string" && (allowEmptySources || s.length>0)) && Array.isArray(data.observations) &&
+    data.observations.every(o=>exact(o,["description","has_actions","has_photos","actions","photos"]) &&
+      typeof o.description==="string" && typeof o.has_actions==="boolean" && typeof o.has_photos==="boolean" &&
+      Array.isArray(o.actions) && o.actions.every(a=>stringFields(a,["text","method"])) &&
+      Array.isArray(o.photos) && o.photos.every(p=>stringFields(p,["source","caption"])));
+}
+
+// ── Save / restore ──
+function save(){
+  if(restoreFailed){el("save-status").textContent="Previous draft could not be restored — export your draft";return false;}
+  try { localStorage.setItem(STORAGE,JSON.stringify(draft)); el("save-status").textContent="Saved";saveAlerted=false;return true; }
+  catch(error){ el("save-status").textContent=`Save failed — export now`;if(!saveAlerted){saveAlerted=true;alert(`Browser draft save failed: ${error.message}. Export your draft now.`);}return false; }
+}
+function setValue(path,value){const parts=path.split(".");let current=draft;for(const part of parts.slice(0,-1)) current=current[part];current[parts.at(-1)]=value;}
+function getValue(path){return path.split(".").reduce((v,k)=>v[k],draft);}
+
+// ── Fields config: [path, label, placeholder, cssClass, inputType] ──
+const fields=[
+  ["details.title","Inspection type / folder title","e.g. Lift pit base pre-pour","span2","text"],
+  ["details.date","Inspection date","","","date"],
+  ["details.representative","Site representative","","","text"],
+  ["details.arrival","Arrival time","","","time"],
+  ["details.departure","Departure time","","","time"],
+  ["details.employees","Employees on site","e.g. 10+","","text"],
+  ["details.weather","Weather / conditions","e.g. Sunny","","text"],
+  ["text.progress","Progress and site activities","","span2","textarea"],
+  ["details.safety_board","Health and safety board","e.g. Viewed and updated recently","","text"],
+  ["details.scope","Inspection scope","e.g. Lift pit base pre-pour","","text"],
+  ["text.safety_issues","Health and safety notes","","span2","textarea"],
+  ["details.completed_by","Completed by","","","text"],
+  ["details.owner","Output owner initials","","","text"],
+  ["details.completion_date","Issued / completed date","","","date"],
+  ["project","Project Construction Services folder","Full path from filer profile","span2","text"]
+];
+
+function renderFields(){
+  el("details-fields").innerHTML=fields.map(([path,label,placeholder,cls,type])=>{
+    const id=`f-${path.replace(/\./g,"-")}`;
+    if(type==="textarea")
+      return `<div class="field ${cls}"><label for="${id}">${esc(label)}</label><textarea id="${id}" data-bind="${esc(path)}" placeholder="${esc(placeholder)}"></textarea></div>`;
+    if(type==="date")
+      return `<div class="field ${cls}"><label for="${id}">${esc(label)}</label><input id="${id}" type="date" data-bind="${esc(path)}"></div>`;
+    if(type==="time")
+      return `<div class="field ${cls}"><label for="${id}">${esc(label)}</label><input id="${id}" type="time" data-bind="${esc(path)}"></div>`;
+    return `<div class="field ${cls}"><label for="${id}">${esc(label)}</label><input id="${id}" type="text" data-bind="${esc(path)}" placeholder="${esc(placeholder)}"></div>`;
+  }).join("");
+}
+
+function syncFields(){
+  document.querySelectorAll("[data-bind]").forEach(node=>{
+    node.value=getValue(node.dataset.bind) ?? "";
+  });
+  updateSelects();
+}
+
+function renderSources(){
+  el("photo-count").textContent=`${draft.sources.length} attached`;
+  el("sources").innerHTML=draft.sources.map((path,i)=>{
+    const name=path.startsWith("phone:")?photoName(path):path;
+    const saved=photoUrls.has(path);
+    const isPhone=path.startsWith("phone:")||saved;
+    return `<div class="source" role="listitem" aria-label="Photo ${i+1}: ${esc(name)}">
+      <div class="input-line">
+        <input type="text" aria-label="File path for photo ${i+1}" data-source="${i}" value="${esc(name)}" ${isPhone?"readonly":""} placeholder="C:\\path\\to\\photo.jpg">
+        <label class="file-button small" aria-label="${saved?"Replace":"Attach"} image for photo ${i+1}">
+          ${saved?"Replace":"Attach"}
+          <input type="file" accept="image/*" data-preview-file="${i}" aria-label="Choose image file">
+        </label>
+        <button type="button" class="small danger" data-remove-source="${i}" aria-label="Remove photo ${i+1}: ${esc(name)}">Remove</button>
+      </div>
+      <div class="thumb-status ${saved?"":"storage-warning"}">${saved?"✓ Photo saved on device":"⚠ Photo not attached for ZIP export"}</div>
+    </div>`;
+  }).join("") || '<p class="empty" role="listitem">No photos attached yet.</p>';
+  updateSelects();
+}
+
+function photoOptions(selected){
+  const paths=draft.sources.filter(Boolean);
+  let html='<option value="">Choose photo</option>';
+  if(selected && !paths.includes(selected)) html+=`<option value="${esc(selected)}" selected>${esc(photoName(selected))} (not in list)</option>`;
+  return html+paths.map(p=>`<option value="${esc(p)}" ${p===selected?"selected":""}>${esc(photoName(p))}</option>`).join("");
+}
+function updateSelects(){document.querySelectorAll(".photo-select").forEach(node=>{node.innerHTML=photoOptions(getValue(node.dataset.bind));});}
+
+function renderObservations(){
+  const count=draft.observations.length;
+  el("observation-list").innerHTML=draft.observations.map((o,i)=>`
+    <article class="card obs-card" role="listitem" aria-label="Observation ${i+1} of ${count}">
+      <div class="obs-top">
+        <span class="obs-title" id="obs-heading-${i}">Observation ${i+1}</span>
+        <button type="button" class="small" data-quick-action="${i}" aria-label="Add action to observation ${i+1}">+ Action</button>
+        <button type="button" class="small danger" data-remove-observation="${i}" aria-label="Remove observation ${i+1}">Remove</button>
+      </div>
+
+      <div class="field">
+        <label for="obs-${i}">What did you observe?</label>
+        <textarea id="obs-${i}" data-bind="observations.${i}.description" placeholder="Describe the finding..." aria-labelledby="obs-heading-${i}"></textarea>
+      </div>
+
+      <div class="quick-photos">
+        <label class="file-button small" aria-label="Take a photo for observation ${i+1}">
+          📷 Photo
+          <input type="file" accept="image/*" capture="environment" data-observation-camera="${i}" aria-label="Capture photo for observation ${i+1}">
+        </label>
+        <label class="file-button small" aria-label="Choose photos for observation ${i+1}">
+          + Library
+          <input type="file" accept="image/*" multiple data-observation-library="${i}" aria-label="Select photos for observation ${i+1}">
+        </label>
+      </div>
+
+      <label class="toggle">
+        <input type="checkbox" data-toggle-action="${i}" ${o.has_actions?"checked":""} aria-label="Enable actions for observation ${i+1}">
+        Add actions
+      </label>
+
+      ${o.has_actions?`<div class="subcard" aria-label="Actions for observation ${i+1}">
+        <div class="subhead"><strong>Actions to close out</strong><button type="button" class="small" data-add-action="${i}" aria-label="Add another action to observation ${i+1}">+ Action</button></div>
+        <div class="stack">${o.actions.map((a,j)=>`
+          <div class="grid">
+            <div class="field span2">
+              <label for="action-${i}-${j}">Action ${j+1}</label>
+              <div class="input-line">
+                <input id="action-${i}-${j}" type="text" data-bind="observations.${i}.actions.${j}.text" placeholder="What needs to happen?">
+                <button type="button" class="small danger" data-remove-action="${i},${j}" aria-label="Remove action ${j+1} from observation ${i+1}">Remove</button>
+              </div>
+            </div>
+            <div class="field span2">
+              <label for="method-${i}-${j}">Close-out method</label>
+              <input id="method-${i}-${j}" type="text" data-bind="observations.${i}.actions.${j}.method" placeholder="e.g. Provide photos">
+            </div>
+          </div>`).join("") || '<div class="empty">Add an action or uncheck Add actions.</div>'}</div>
+      </div>`:""}
+
+      <label class="toggle">
+        <input type="checkbox" data-toggle-photo="${i}" ${o.has_photos?"checked":""} aria-label="Enable photo references for observation ${i+1}">
+        Reference photos
+      </label>
+
+      ${o.has_photos?`<div class="subcard" aria-label="Photo references for observation ${i+1}">
+        <div class="subhead"><strong>Referenced photos</strong><button type="button" class="small" data-add-photo="${i}" aria-label="Add photo reference to observation ${i+1}">+ Reference</button></div>
+        <div class="stack">${o.photos.map((p,j)=>`
+          <div class="grid">
+            <div class="field span2">
+              <label for="photo-${i}-${j}">Photo</label>
+              <div class="input-line">
+                <select id="photo-${i}-${j}" class="photo-select" data-bind="observations.${i}.photos.${j}.source" aria-label="Choose photo for reference ${j+1} in observation ${i+1}"></select>
+                <button type="button" class="small danger" data-remove-photo="${i},${j}" aria-label="Remove photo reference ${j+1} from observation ${i+1}">Remove</button>
+              </div>
+            </div>
+            <div class="field span2">
+              <label for="caption-${i}-${j}">Caption</label>
+              <input id="caption-${i}-${j}" type="text" data-bind="observations.${i}.photos.${j}.caption" placeholder="Describe the photo">
+            </div>
+          </div>`).join("") || '<div class="empty">Add a reference or uncheck Reference photos.</div>'}</div>
+      </div>`:""}
+    </article>`).join("") || '<div class="card empty" role="listitem">Add an observation to start writing.</div>';
+  syncFields();
+}
+
+// ── Preview builder ──
+function sentence(text){text=text.trim();return !text||/[.!?]$/.test(text)?text:text+".";}
+function buildPreview(){
+  const d=draft.details, actions=[], photos=[draft.general], numbers=new Map();
+  if(draft.general.source) numbers.set(draft.general.source.toLowerCase(),1);
+  const observations=draft.observations.map(o=>{
+    const actionNumbers=[],photoNumbers=[];
+    if(o.has_actions) o.actions.forEach(a=>{actions.push(a);actionNumbers.push(actions.length);});
+    if(o.has_photos) o.photos.forEach(p=>{
+      if(!p.source){photoNumbers.push("?");return;}
+      const key=p.source.toLowerCase();
+      if(!numbers.has(key)){photos.push(p);numbers.set(key,photos.length);}
+      photoNumbers.push(numbers.get(key));
+    });
+    const refs=[];
+    if(actionNumbers.length) refs.push("Refer to "+actionNumbers.map(n=>`Action ${n}`).join(", ")+".");
+    if(photoNumbers.length) refs.push("Refer to "+photoNumbers.map(n=>`Photo ${n}`).join(", ")+".");
+    return esc((refs.length?sentence(o.description):o.description.trim())+(refs.length?" "+refs.join(" "):""));
+  });
+  const val=(v,placeholder="—")=>esc(v?.trim()||placeholder);
+  const displayDate=(v)=>{const f=formatDate(v);return val(f||v);};
+  const recommendation=actions.length===0 && draft.recommendation.trim()===OPEN?CLOSED:draft.recommendation;
+  const rows=photos.map((p,i)=>{
+    const url=photoUrls.get(p.source);
+    const alt=p.caption||`Photo ${i+1}`;
+    const body=url?`<img src="${esc(url)}" alt="${esc(alt)}">`:`<span>${p.source?"Select this file for preview":"Choose a photo"}</span>`;
+    return `<div class="doc-photo"><div class="doc-photo-visual">${body}</div><div class="doc-photo-caption">Photo ${i+1} - ${val(p.caption)}</div></div>`;
+  }).join("");
+
+  el("preview").innerHTML=`<div class="doc-logo">WSP</div><div class="doc-title">Site Inspection Report - Structural - SIR xxxx</div>
+  <table class="doc-table"><tr><th>Document ID</th><td>NCH-WSP-ST-SIR-xxxx</td><th>Revision:</th><td>01</td></tr>
+  <tr><th>Inspection Date:</th><td>${displayDate(d.date)}</td><th>Arrival / Departure:</th><td>${val([d.arrival,d.departure].filter(Boolean).join(" - "))}</td></tr>
+  <tr><th>Project Name:</th><td colspan="3">Lincoln University – New Catered Hall</td></tr><tr><th>Address:</th><td colspan="3">21 Ellesmere Junction Road, Lincoln</td></tr>
+  <tr><th>Project Number:</th><td>6-PM034.01</td><th>Consent Number:</th><td>BC262394</td></tr><tr><th>Contractor:</th><td colspan="3">BESIX Watpac NZ</td></tr>
+  <tr><th>Site Representative:</th><td colspan="3">${val(d.representative)}</td></tr><tr><th>Weather / Conditions:</th><td colspan="3">${val(d.weather)}</td></tr></table>
+  <table class="doc-table"><tr><th>Progress</th></tr><tr><td>${val(draft.text.progress)}${d.employees.trim()?"\n"+val(d.employees)+" employees on site.":""}</td></tr></table>
+  <table class="doc-table"><tr><th>Health &amp; Safety and Environmental Compliance</th></tr><tr><td>Health and Safety Board – ${val(sentence(d.safety_board))}${draft.text.safety_issues.trim()?"\n"+esc(draft.text.safety_issues.trim()):""}</td></tr></table>
+  <table class="doc-table"><tr><th>Scope of Inspection Type:</th></tr><tr><td>${val(d.scope)}</td></tr></table>
+  <table class="doc-table"><tr><th>Observations</th></tr><tr><td><p>The following observations were made in relation to the construction documentation:</p><ol>${observations.map(o=>`<li>${o||"—"}</li>`).join("")}</ol></td></tr></table>
+  <table class="doc-table"><tr><th colspan="4">Actions</th></tr><tr><td colspan="4">${actions.length?`<p>The following issues were identified and are non-compliant with the construction documentation:</p><ol>${actions.map(a=>`<li>${esc(sentence(a.text))} <strong>${esc(a.method.trim())}</strong></li>`).join("")}</ol>`:"<p>No actions.</p>"}<p><strong>${val(recommendation)}</strong></p></td></tr><tr><th>Completed by:</th><td>${val(d.completed_by)}</td><th>Date:</th><td>${displayDate(d.completion_date)} (01)</td></tr></table>
+  <table class="doc-table"><tr><th>Explanatory Statement</th></tr><tr><td>WSP is engaged to inspect to CM3 which involves review, preferable at the earliest opportunity, a sample of each important work procedure, to check for compliance with the construction documentation. As such, WSP is not required to inspect every item, and the Contractor is to ensure their own quality assurance checks are undertaken.\nAll works shall be undertaken in accordance with the Construction documentation and all relevant New Zealand Standards.\n\nThis is not considered a Contract Instruction and is discipline specific. The Engineers Representative to incorporate other disciplines in the Contract Instruction.</td></tr></table>
+  <table class="doc-table"><tr><th>PHOTOS</th></tr></table><div class="doc-photo-grid">${rows}</div>`;
+}
+
+function refresh(){renderSources();renderObservations();syncFields();buildPreview();save();}
+function update(){buildPreview();save();}
+
+// ── Event handlers ──
+document.addEventListener("error",event=>{
+  if(event.target.matches?.(".doc-photo-visual img")){
+    const message=document.createElement("span");
+    message.textContent="Preview unavailable";
+    event.target.replaceWith(message);
+  }
+},true);
+
+document.addEventListener("input",event=>{
+  const node=event.target;
+  if(node.dataset.bind){setValue(node.dataset.bind,node.value);update();}
+  if(node.dataset.source!==undefined){
+    const i=Number(node.dataset.source),old=draft.sources[i],value=node.value;
+    draft.sources[i]=value;
+    if(old && !draft.sources.includes(old)){
+      if(draft.general.source===old) draft.general.source=value;
+      draft.observations.forEach(o=>o.photos.forEach(p=>{if(p.source===old)p.source=value;}));
+    }
+    if(old!==value && photoUrls.has(old)){URL.revokeObjectURL(photoUrls.get(old));photoUrls.delete(old);}
+    updateSelects();update();
+  }
+});
+
+document.addEventListener("change",async event=>{
+  const node=event.target;
+  if(node.dataset.bind){setValue(node.dataset.bind,node.value);update();}
+  if(node.dataset.toggleAction!==undefined){const o=draft.observations[node.dataset.toggleAction];o.has_actions=node.checked;if(o.has_actions&&!o.actions.length)o.actions.push({text:"",method:""});renderObservations();update();}
+  if(node.dataset.togglePhoto!==undefined){const o=draft.observations[node.dataset.togglePhoto];o.has_photos=node.checked;if(o.has_photos&&!o.photos.length)o.photos.push({source:"",caption:""});renderObservations();update();}
+  if((node.id==="camera"||node.id==="library"||node.dataset.observationCamera!==undefined||node.dataset.observationLibrary!==undefined) && node.files.length){
+    const index=node.dataset.observationCamera ?? node.dataset.observationLibrary;
+    try{await addPhotos(Array.from(node.files),index===undefined?undefined:Number(index));}
+    catch(error){alert(`Could not add all photos: ${error.message}`);}
+    finally{node.value="";}
+  }
+  if(node.dataset.previewFile!==undefined && node.files.length){
+    const path=draft.sources[Number(node.dataset.previewFile)];
+    if(!path){alert("Enter the full file path before choosing its preview image.");node.value="";return;}
+    const file=node.files[0];
+    if(!extension(file.name) || !file.size || file.size>50*1024*1024){alert("Choose a non-empty JPG, PNG, HEIC or HEIF photo no larger than 50 MB.");node.value="";return;}
+    if(!path.startsWith("phone:") && path.split(/[\\/]/).pop().toLowerCase()!==file.name.toLowerCase()){
+      alert("The selected file name does not match the photo path. Choose the matching photo.");node.value="";return;
+    }
+    try{await photoPut(path,file);showPhoto(path,file);renderSources();update();}
+    catch(error){alert(`Could not save this photo on the device: ${error.message}`);}
+    finally{node.value="";}
+  }
+});
+
+document.addEventListener("click",event=>{
+  const b=event.target.closest("button");if(!b)return;
+  const pair=value=>value.split(",").map(Number);
+  if(b.id==="add-source"){draft.sources.push("");renderSources();update();}
+  if(b.dataset.removeSource!==undefined){
+    const i=Number(b.dataset.removeSource),path=draft.sources[i];
+    if(path&&(draft.general.source===path||draft.observations.some(o=>o.photos.some(p=>p.source===path)))){
+      alert("This photo is referenced by the report. Choose a different photo before removing it.");return;
+    }
+    draft.sources.splice(i,1);
+    if(photoUrls.has(path)){URL.revokeObjectURL(photoUrls.get(path));photoUrls.delete(path);}
+    renderSources();update();
+  }
+  if(b.id==="add-observation"){draft.observations.push(blankObservation());renderObservations();update();}
+  if(b.dataset.quickAction!==undefined){
+    const o=draft.observations[b.dataset.quickAction];o.has_actions=true;o.actions.push({text:"",method:""});
+    renderObservations();update();
+    el(`action-${b.dataset.quickAction}-${o.actions.length-1}`)?.focus();
+  }
+  if(b.dataset.removeObservation!==undefined){draft.observations.splice(Number(b.dataset.removeObservation),1);renderObservations();update();}
+  if(b.dataset.addAction!==undefined){draft.observations[b.dataset.addAction].actions.push({text:"",method:""});renderObservations();update();}
+  if(b.dataset.removeAction!==undefined){const [i,j]=pair(b.dataset.removeAction);draft.observations[i].actions.splice(j,1);renderObservations();update();}
+  if(b.dataset.addPhoto!==undefined){draft.observations[b.dataset.addPhoto].photos.push({source:"",caption:""});renderObservations();update();}
+  if(b.dataset.removePhoto!==undefined){const [i,j]=pair(b.dataset.removePhoto);draft.observations[i].photos.splice(j,1);renderObservations();update();}
+});
+
+// ── View switching ──
+function setView(view){
+  document.body.classList.remove("view-edit","view-split","view-preview");
+  document.body.classList.add(`view-${view}`);
+  document.querySelectorAll("[data-view]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.view===view)));
+  window.scrollTo(0,0);
+}
+document.querySelectorAll("[data-view]").forEach(button=>button.addEventListener("click",()=>setView(button.dataset.view)));
+setView(matchMedia("(max-width:760px)").matches?"edit":"split");
+
+// ── Clear unused ──
+el("clear-unused").addEventListener("click",async()=>{
+  if(!confirm("Permanently delete photos not attached to the current draft from this browser?"))return;
+  try{alert(`Removed ${await clearUnusedPhotos()} unused photo(s).`);}
+  catch(error){alert(`Could not clear unused photos: ${error.message}`);}
+});
+
+// ── New draft ──
+el("new-draft").addEventListener("click",()=>{
+  if(!confirm("Start a new draft? Export the current draft first if you need to keep it."))return;
+  photoUrls.forEach(URL.revokeObjectURL);photoUrls.clear();draft=initial();restoreFailed=false;refresh();
+});
+
+// ── Downloads ──
+function download(blob,name){
+  const url=URL.createObjectURL(blob),link=document.createElement("a");
+  link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+
+el("export-text").addEventListener("click",()=>{
+  if(draft.sources.some(Boolean)&&!confirm("Text-only export does not include photos. Continue?"))return;
+  const exported={...draft,sources:draft.sources.filter(p=>p.trim())};
+  // Convert dates back to dd/mm/yyyy for filer compatibility
+  if(exported.details.date) exported.details.date=formatDate(exported.details.date)||exported.details.date;
+  if(exported.details.completion_date) exported.details.completion_date=formatDate(exported.details.completion_date)||exported.details.completion_date;
+  download(new Blob([JSON.stringify(exported,null,2)],{type:"text/plain;charset=utf-8"}),"SIR draft.txt");
+});
+
+// ── ZIP builder ──
+const crcTable=Array.from({length:256},(_,i)=>{let c=i;for(let j=0;j<8;j++)c=c&1?0xedb88320^(c>>>1):c>>>1;return c>>>0;});
+function crc32(bytes){let crc=0xffffffff;for(const byte of bytes)crc=crcTable[(crc^byte)&255]^(crc>>>8);return (crc^0xffffffff)>>>0;}
+function zipHeader(size,values){const bytes=new Uint8Array(size),view=new DataView(bytes.buffer);for(const [offset,value,width] of values)width===2?view.setUint16(offset,value,true):view.setUint32(offset,value,true);return bytes;}
+function makeZip(entries){
+  const encoder=new TextEncoder(),parts=[],central=[];let offset=0,centralSize=0;
+  for(const [name,bytes] of entries){
+    const filename=encoder.encode(name),crc=crc32(bytes),size=bytes.length;
+    const local=zipHeader(30,[[0,0x04034b50,4],[4,20,2],[6,0x800,2],[10,0,2],[12,0x21,2],[14,crc,4],[18,size,4],[22,size,4],[26,filename.length,2]]);
+    const record=zipHeader(46,[[0,0x02014b50,4],[4,20,2],[6,20,2],[8,0x800,2],[12,0,2],[14,0x21,2],[16,crc,4],[20,size,4],[24,size,4],[28,filename.length,2],[42,offset,4]]);
+    parts.push(local,filename,bytes);central.push(record,filename);offset+=local.length+filename.length+size;centralSize+=record.length+filename.length;
+  }
+  const end=zipHeader(22,[[0,0x06054b50,4],[8,entries.length,2],[10,entries.length,2],[12,centralSize,4],[16,offset,4]]);
+  return new Blob([...parts,...central,end],{type:"application/zip"});
+}
+
+el("export").addEventListener("click",async()=>{
+  const button=el("export");button.disabled=true;
+  try{
+    const exported=JSON.parse(JSON.stringify(draft));
+    exported.sources=exported.sources.filter(p=>p.trim());
+    // Convert dates for filer
+    if(exported.details.date) exported.details.date=formatDate(exported.details.date)||exported.details.date;
+    if(exported.details.completion_date) exported.details.completion_date=formatDate(exported.details.completion_date)||exported.details.completion_date;
+    if(!valid(exported) || new Set(exported.sources).size!==exported.sources.length)throw new Error("Check the draft and remove duplicate photo paths.");
+    if(exported.sources.length>500)throw new Error("A bundle can contain at most 500 photos.");
+    const references=[exported.general,...exported.observations.flatMap(o=>o.photos)];
+    if(references.some(p=>p.source&&!exported.sources.includes(p.source)))throw new Error("A referenced photo is not in the attached photos list.");
+    const entries=[],map=new Map();let total=0;
+    for(let i=0;i<exported.sources.length;i++){
+      const source=exported.sources[i],photo=await photoGet(source);
+      if(!photo?.blob)throw new Error(`Photo is not stored on this device: ${photoName(source)}. Attach its matching image before exporting.`);
+      const ext=extension(photo.name);
+      if(!ext)throw new Error(`Unsupported photo type: ${photo.name}`);
+      if(!photo.blob.size || photo.blob.size>50*1024*1024)throw new Error(`Photo is empty or exceeds 50 MB: ${photo.name}`);
+      total+=photo.blob.size;if(total>245*1024*1024)throw new Error("Photos exceed the 245 MB bundle limit.");
+      const name=`photos/${String(i+1).padStart(4,"0")}.${ext}`;map.set(source,name);
+      entries.push([name,new Uint8Array(await photo.blob.arrayBuffer())]);
+    }
+    exported.sources=exported.sources.map(source=>map.get(source));references.forEach(p=>{if(p.source)p.source=map.get(p.source);});
+    const text=new TextEncoder().encode(JSON.stringify(exported,null,2));if(text.length>5*1024*1024)throw new Error("The draft text exceeds 5 MB.");
+    entries.unshift(["draft.txt",text]);
+    const link=el("download-bundle"),previous=link.getAttribute("href");
+    link.href=URL.createObjectURL(makeZip(entries));if(previous)URL.revokeObjectURL(previous);
+    el("download-ready").hidden=false;el("download-ready").scrollIntoView({block:"nearest"});
+  }catch(error){alert(`Could not export the bundle: ${error.message}`);}
+  finally{button.disabled=false;}
+});
+
+// ── Import ──
+el("import").addEventListener("change",async event=>{
+  const input=event.target,file=input.files[0];if(!file)return;
+  try{
+    const incoming=JSON.parse(await file.text());
+    // Convert old dd/mm/yyyy dates to ISO for date inputs
+    if(incoming.details){
+      if(incoming.details.date) incoming.details.date=parseOldDate(incoming.details.date);
+      if(incoming.details.completion_date) incoming.details.completion_date=parseOldDate(incoming.details.completion_date);
+    }
+    if(!valid(incoming))throw new Error("This is not a supported SIR filer draft.");
+    if(!confirm("Replace the current draft? Export it first if you need to keep it."))return;
+    photoUrls.forEach(URL.revokeObjectURL);photoUrls.clear();draft=incoming;restoreFailed=false;refresh();await restorePhotos();
+  }catch(error){alert(`Could not import draft: ${error.message}`);}
+  finally{input.value="";}
+});
+
+// ── iOS keyboard viewport fix ──
+if(window.visualViewport){
+  window.visualViewport.addEventListener("resize",()=>{
+    const nav=document.querySelector(".mobile-nav");
+    if(nav) nav.style.bottom=`${window.innerHeight - window.visualViewport.height}px`;
+  });
+  window.visualViewport.addEventListener("scroll",()=>{
+    const nav=document.querySelector(".mobile-nav");
+    if(nav) nav.style.bottom=`${window.innerHeight - window.visualViewport.height - window.visualViewport.offsetTop}px`;
+  });
+}
+
+// ── Init ──
+renderFields();
+try {
+  const stored=localStorage.getItem(STORAGE);
+  if(stored){
+    const restored=JSON.parse(stored);
+    // Convert old dates
+    if(restored.details){
+      if(restored.details.date) restored.details.date=parseOldDate(restored.details.date);
+      if(restored.details.completion_date) restored.details.completion_date=parseOldDate(restored.details.completion_date);
+    }
+    if(!valid(restored,true))throw new Error("Invalid stored draft");
+    draft=restored;
+  }
+}catch(error){restoreFailed=true;alert(`Could not restore the browser draft: ${error.message}. Import an exported draft if available.`);}
+refresh();
+restorePhotos();
+</script>
+</body>
+</html>
