@@ -624,7 +624,7 @@ function save(){
   catch(error){ el("save-status").textContent="Save failed — export now";if(!saveAlerted){saveAlerted=true;alert(`Browser draft save failed: ${error.message}. Your latest changes may be lost on reload; export them now.`);}return false; }
 }
 function setValue(path,value){const parts=path.split(".");let current=draft;for(const part of parts.slice(0,-1)) current=current[part];current[parts.at(-1)]=value;}
-function getValue(path){return path.split(".").reduce((v,k)=>v[k],draft);}
+function getValue(path){return path.split(".").reduce((v,k)=>v==null?undefined:v[k],draft);}
 
 // ── Saved choices ──
 function loadChoices(){
@@ -1068,7 +1068,12 @@ el("clear-unused").addEventListener("click",async()=>{
   try{alert(`Removed ${await clearUnusedPhotos()} unused photo(s) from this browser.`);}
   catch(error){alert(`Could not clear unused photos: ${error.message}`);}
 });
-el("new-draft").addEventListener("click",()=>{if(!confirm("Restart with a new blank draft? Back up the current draft first if you need to keep it. Its photos stay on this phone until you tap Clear removed photos."))return;photoUrls.forEach(URL.revokeObjectURL);photoUrls.clear();draft=initial();restoreFailed=false;obsIndex=0;refresh();});
+el("new-draft").addEventListener("click",async()=>{
+  if(!confirm("Restart with a new blank draft? Everything in this draft, including its photos, will be cleared from this phone. Back up first if you need to keep it."))return;
+  photoUrls.forEach(URL.revokeObjectURL);photoUrls.clear();draft=initial();restoreFailed=false;obsIndex=0;
+  el("observation-list").innerHTML="";refresh();window.scrollTo(0,0);
+  try{await clearUnusedPhotos();}catch(error){alert(`The draft was cleared, but some photos could not be removed from this phone: ${error.message}`);}
+});
 async function deleteAllPhotos(){
   if(!draft.sources.length){alert("There are no photos to delete.");return;}
   if(!confirm(`Delete all ${draft.sources.length} photos from this draft and from this phone? The general view and every photo choice will be cleared. Photos from other drafts that you have not backed up are also removed. Back up first if you need them.`))return;
