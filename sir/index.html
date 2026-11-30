@@ -325,7 +325,8 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
 .add-tile.compact{min-height:54px;padding:10px 12px;margin-top:12px;background:#fff}
 .add-tile.compact .add-plus{flex-basis:30px;width:30px;height:30px;font-size:19px}
 .add-tile.compact strong{font-size:14px}
-.item{background:#fff;border:1px solid #e1ece8;border-radius:12px;padding:12px;display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0}
+.item{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0;margin-top:12px}
+.group-label{display:flex;align-items:center;gap:8px;margin:20px 0 0;padding-top:14px;border-top:1px solid #e1ece8;font-size:14px;font-weight:700;color:#174e49}
 .subcard,.stack,.obs-card{min-width:0}
 .stack{grid-template-columns:minmax(0,1fr)}
 .picker-buttons>*{flex:1 1 0;min-width:0;padding-left:8px;padding-right:8px}
@@ -589,7 +590,6 @@ async function addPhotos(files,observationIndex){
       if(draft!==activeDraft || (observation && !draft.observations.includes(observation)))
         throw new Error("The draft or observation changed while the photo was saving. Please add the photo again.");
       draft.sources.push(source);showPhoto(source,file);added.push(source);
-      if(!draft.general.source)draft.general.source=source;
       if(observation){observation.has_photos=true;const empty=observation.photos.find(p=>!p.source);if(empty)empty.source=source;else observation.photos.push({source,caption:""});}
       refresh();
     }finally{pendingPhotoKeys.delete(source);}
@@ -834,8 +834,8 @@ function renderObservations(){
   el("observation-list").innerHTML=draft.observations.map((o,i)=>`<article class="card obs-card">
     <div class="obs-top"><span class="obs-title">Observation ${i+1}</span><button type="button" class="small danger" data-remove-observation="${i}">Remove</button></div>
     <div class="field"><label for="obs-${i}">What did you observe?</label><textarea id="obs-${i}" data-bind="observations.${i}.description" placeholder="Describe the finding..."></textarea></div>
-    ${o.has_actions?`<div class="subcard"><div class="subhead"><strong>Actions to close out</strong><span class="count-pill">${o.actions.length}</span></div><div class="stack">${o.actions.map((a,j)=>`<div class="item"><div class="item-head"><span class="item-num">Action ${j+1}</span><button type="button" class="small danger" data-remove-action="${i},${j}" aria-label="Remove action ${j+1}">Remove</button></div><div class="field"><label for="action-${i}-${j}" class="sr-only">Action ${j+1}</label><textarea id="action-${i}-${j}" class="compact" rows="2" data-bind="observations.${i}.actions.${j}.text" placeholder="What needs to happen?"></textarea></div><div class="field"><label for="method-${i}-${j}">Close-out method</label>${choiceSelect("closeout_method",`observations.${i}.actions.${j}.method`,"close-out method")}<input id="method-${i}-${j}" type="text" data-bind="observations.${i}.actions.${j}.method" placeholder="e.g. Provide photos"><button type="button" class="small" data-save-choice="closeout_method" data-choice-path="observations.${i}.actions.${j}.method">Save choice</button></div></div>`).join("")}</div>${addTile(`data-add-action="${i}"`,"Add another action","Tap to add another action to close out",true)}</div>`:addTile(`data-quick-action="${i}"`,"Add actions","Tap to add an action to close out")}
-    ${o.has_photos?`<div class="subcard"><div class="subhead"><strong>Photos for this observation</strong><span class="count-pill">${o.photos.length}</span></div><div class="stack">${o.photos.map((p,j)=>`<div class="item"><div class="item-head"><span class="item-num">Photo ${j+1}</span><button type="button" class="small danger" data-remove-photo="${i},${j}" aria-label="Remove photo ${j+1} from this observation">Remove</button></div><div class="picker" data-picker="observations.${i}.photos.${j}.source"></div><div class="field"><label for="caption-${i}-${j}">Caption</label><input id="caption-${i}-${j}" type="text" data-bind="observations.${i}.photos.${j}.caption" placeholder="Describe the photo"></div></div>`).join("")}</div>${addTile(`data-add-photo="${i}"`,"Add another photo","Take, choose or pick an attached photo",true)}<div class="quick-photos in-box"><label class="file-button small">📷 Camera<input type="file" accept="image/*" capture="environment" data-observation-camera="${i}" aria-label="Take photo for observation ${i+1}"></label><label class="file-button small">🖼 Library<input type="file" accept="image/*" multiple data-observation-library="${i}" aria-label="Choose photos for observation ${i+1}"></label></div></div>`:addTile(`data-quick-photo="${i}"`,"Add photos","Take, choose or pick an attached photo")}
+    ${o.has_actions?`<div class="group-label">Actions to close out <span class="count-pill">${o.actions.length}</span></div>${o.actions.map((a,j)=>`<section class="subcard item"><div class="item-head"><span class="item-num">Action ${j+1}</span><button type="button" class="small danger" data-remove-action="${i},${j}" aria-label="Remove action ${j+1}">Remove</button></div><div class="field"><label for="action-${i}-${j}" class="sr-only">Action ${j+1}</label><textarea id="action-${i}-${j}" class="compact" rows="2" data-bind="observations.${i}.actions.${j}.text" placeholder="What needs to happen?"></textarea></div><div class="field"><label for="method-${i}-${j}">Close-out method</label>${choiceSelect("closeout_method",`observations.${i}.actions.${j}.method`,"close-out method")}<input id="method-${i}-${j}" type="text" data-bind="observations.${i}.actions.${j}.method" placeholder="e.g. Provide photos"><button type="button" class="small" data-save-choice="closeout_method" data-choice-path="observations.${i}.actions.${j}.method">Save choice</button></div></section>`).join("")}${addTile(`data-add-action="${i}"`,"Add another action","Tap to add another action to close out")}`:addTile(`data-quick-action="${i}"`,"Add actions","Tap to add an action to close out")}
+    ${o.has_photos?`<div class="group-label">Photos for this observation <span class="count-pill">${o.photos.length}</span></div>${o.photos.map((p,j)=>`<section class="subcard item"><div class="item-head"><span class="item-num">Photo ${j+1}</span><button type="button" class="small danger" data-remove-photo="${i},${j}" aria-label="Remove photo ${j+1} from this observation">Remove</button></div><div class="picker" data-picker="observations.${i}.photos.${j}.source"></div><div class="field"><label for="caption-${i}-${j}">Caption</label><input id="caption-${i}-${j}" type="text" data-bind="observations.${i}.photos.${j}.caption" placeholder="Describe the photo"></div></section>`).join("")}${addTile(`data-add-photo="${i}"`,"Add another photo","Take, choose or pick an attached photo")}<div class="quick-photos in-box"><label class="file-button small">📷 Camera<input type="file" accept="image/*" capture="environment" data-observation-camera="${i}" aria-label="Take photo for observation ${i+1}"></label><label class="file-button small">🖼 Library<input type="file" accept="image/*" multiple data-observation-library="${i}" aria-label="Choose photos for observation ${i+1}"></label></div>`:addTile(`data-quick-photo="${i}"`,"Add photos","Take, choose or pick an attached photo")}
   </article>`).join("") || '<div class="card empty">Add an observation to start writing.</div>';
   syncFields();
   obsIndex=Math.min(Math.max(0,obsIndex),Math.max(0,draft.observations.length-1));
@@ -858,11 +858,19 @@ function goToObs(i,smooth){
   if(carousel()&&cards[obsIndex])obsTrack.scrollTo({left:cards[obsIndex].offsetLeft-obsTrack.offsetLeft,behavior:smooth?"smooth":"auto"});
   updateObsNav();
 }
-let obsScrollTimer;
+let obsScrollTimer,obsLockUntil=0;
+function addObservation(){
+  draft.observations.push(blankObservation());
+  const last=draft.observations.length-1;obsIndex=last;
+  renderObservations();update();
+  // Jump after the spring-back and any touch momentum has finished, then confirm
+  obsLockUntil=Date.now()+900;
+  [0,250,550].forEach(t=>setTimeout(()=>{obsIndex=last;goToObs(last,false);},t));
+}
 obsTrack.addEventListener("scroll",()=>{
   if(!carousel())return;
   clearTimeout(obsScrollTimer);
-  obsScrollTimer=setTimeout(()=>{const w=obsTrack.clientWidth+12;const i=Math.round(obsTrack.scrollLeft/w);if(i!==obsIndex){obsIndex=i;updateObsNav();}},60);
+  obsScrollTimer=setTimeout(()=>{if(Date.now()<obsLockUntil)return;const w=obsTrack.clientWidth+12;const i=Math.round(obsTrack.scrollLeft/w);if(i!==obsIndex){obsIndex=i;updateObsNav();}},60);
 },{passive:true});
 // Pull past the last card, then release, to add an observation
 const PULL_AT=90;let pull=null;
@@ -889,7 +897,7 @@ obsTrack.addEventListener("touchmove",e=>{
 function endPull(){
   if(!pull)return;const add=pull.active&&pull.ready;pull=null;
   obsTrack.style.transition="transform .2s ease";setPull(0);
-  if(add){draft.observations.push(blankObservation());obsIndex=draft.observations.length-1;renderObservations();update();goToObs(obsIndex,true);}
+  if(add)addObservation();
 }
 obsTrack.addEventListener("touchend",endPull);obsTrack.addEventListener("touchcancel",endPull);
 el("obs-prev").addEventListener("click",()=>goToObs(obsIndex-1,true));
@@ -898,6 +906,9 @@ el("obs-next").addEventListener("click",()=>goToObs(obsIndex+1,true));
 // ── Preview ──
 function sentence(text){text=text.trim();return !text||/[.!?]$/.test(text)?text:text+".";}
 function buildPreview(){
+  try{buildPreviewInner();}catch(error){el("preview").innerHTML=`<p style="color:#a44949">Preview could not update: ${esc(error.message)}. Your draft is still saved.</p>`;console.error(error);}
+}
+function buildPreviewInner(){
   const d=draft.details, actions=[], photos=[draft.general], numbers=new Map();
   if(draft.general.source) numbers.set(draft.general.source.toLowerCase(),1);
   const observations=draft.observations.map(o=>{
@@ -945,6 +956,7 @@ document.addEventListener("error",event=>{
 },true);
 document.addEventListener("input",event=>{
   const node=event.target;
+  if(node.dataset.dateBind){setValue(node.dataset.dateBind,fromIso(node.value));update();return;}
   if(node.dataset.bind){setValue(node.dataset.bind,node.value);document.querySelectorAll("[data-choice-target]").forEach(select=>{if(select.dataset.choiceTarget===node.dataset.bind)select.value=Array.from(select.options).some(option=>option.value===node.value)?node.value:"";});update();}
   if(node.dataset.source!==undefined){
     const i=Number(node.dataset.source),old=draft.sources[i],value=node.value;
@@ -970,7 +982,7 @@ document.addEventListener("change",async event=>{
       update();
     }
   }
-  if(node.dataset.dateBind){setValue(node.dataset.dateBind,fromIso(node.value));update();}
+  if(node.dataset.dateBind&&getValue(node.dataset.dateBind)!==fromIso(node.value)){setValue(node.dataset.dateBind,fromIso(node.value));update();}
   if(node.id==="choice-category")renderChoiceOptions();
   if(node.dataset.bind){setValue(node.dataset.bind,node.value);update();}
   if(node.dataset.toggleAction!==undefined){const o=draft.observations[node.dataset.toggleAction];o.has_actions=node.checked;if(o.has_actions&&!o.actions.length)o.actions.push({text:"",method:""});renderObservations();update();}
@@ -1026,7 +1038,7 @@ document.addEventListener("click",event=>{
   }
   if(b.id==="add-source"){draft.sources.push("");renderSources();update();}
   if(b.dataset.removeSource!==undefined){removeSourceAt(Number(b.dataset.removeSource));}
-  if(b.id==="add-observation"){draft.observations.push(blankObservation());obsIndex=draft.observations.length-1;renderObservations();update();goToObs(obsIndex,true);}
+  if(b.id==="add-observation"){addObservation();}
   if(b.dataset.quickAction!==undefined){const o=draft.observations[b.dataset.quickAction];o.has_actions=true;o.actions.push({text:"",method:""});renderObservations();update();el(`action-${b.dataset.quickAction}-${o.actions.length-1}`)?.focus();}
   if(b.dataset.removeObservation!==undefined){draft.observations.splice(Number(b.dataset.removeObservation),1);renderObservations();update();}
   if(b.dataset.quickPhoto!==undefined){const i=b.dataset.quickPhoto,o=draft.observations[i];o.has_photos=true;if(!o.photos.length)o.photos.push({source:"",caption:""});renderObservations();update();openSheet(`observations.${i}.photos.${o.photos.length-1}.source`);}
@@ -1038,6 +1050,7 @@ document.addEventListener("click",event=>{
 
 // ── Views ──
 function setView(view){
+  if(view!=="edit")buildPreview();
   document.body.classList.remove("view-edit","view-split","view-preview");document.body.classList.add(`view-${view}`);
   document.querySelectorAll("[data-view]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.view===view)));
   window.scrollTo(0,0);
