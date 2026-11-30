@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="SIR Studio">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#102e30">
-<title>SIR Draft Studio</title>
+<title>Inspection draft studio</title>
 <style>
 :root{
   font-family:-apple-system,"SF Pro Text","Segoe UI",system-ui,sans-serif;
@@ -232,36 +232,63 @@ input::placeholder,textarea::placeholder{color:#9aa9a5}
 
 /* ── Visually hidden (screen-reader only) ── */
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+/* ── Saved choices ── */
+.field select[data-choice-list]{background-color:#f1f7f5}
+.field .small[data-save-choice]{align-self:flex-start}
+details.card summary{cursor:pointer;font-weight:700;color:#174e49;min-height:var(--tap);display:flex;align-items:center}
+
+/* ── Photo tiles ── */
+.photo-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:12px 0}
+.photo-tile{background:#fff;border:1px solid var(--border);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+.tile-img{position:relative;aspect-ratio:4/3;background:#eef3f2;display:flex;align-items:center;justify-content:center;color:#7c8d89;font-size:12px;text-align:center;padding:0;overflow:hidden}
+.tile-img img{width:100%;height:100%;object-fit:cover;display:block}
+.tile-num{position:absolute;top:6px;left:6px;background:#102e30d9;color:#fff;border-radius:12px;padding:2px 8px;font-size:12px;font-weight:700}
+.tile-body{padding:8px;display:grid;gap:6px}
+.tile-name{font-size:12px;color:#415853;overflow-wrap:anywhere;line-height:1.3}
+.tile-body input[type=text]{min-height:38px;padding:8px;font-size:14px}
+.tile-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.tile-actions>*{min-width:0}
+.tile-actions .small{padding:8px 4px;font-size:13px;min-height:40px}
+.tile-status{font-size:11px;color:#2f6b62}
+.tile-status.storage-warning{color:#8c442b}
+
+/* ── Photo picker (tap a thumbnail) ── */
+.photo-picker{display:flex;gap:8px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding:2px 2px 6px}
+.photo-picker::-webkit-scrollbar{height:6px}
+.pick{flex:0 0 auto;width:86px;padding:0;border:2px solid var(--border);border-radius:10px;background:#fff;display:flex;flex-direction:column;overflow:hidden;min-height:0}
+.pick .tile-img{width:100%;aspect-ratio:1}
+.pick span.pick-label{font-size:11px;padding:3px 4px;color:#415853;font-weight:600}
+.pick[aria-pressed=true]{border-color:var(--teal);box-shadow:0 0 0 2px #78c9bd}
+.pick[aria-pressed=true] span.pick-label{background:var(--teal);color:#fff}
+.picker-empty{font-size:12px;color:#758883;padding:6px 0}
+.picker-warn{font-size:12px;color:#8c442b;margin-top:4px}
 </style>
 </head>
 <body>
 
-<!-- Skip to main content for keyboard/VoiceOver users -->
 <a href="#editor-start" class="skip-link">Skip to editor</a>
 
 <header class="top" role="banner">
   <div class="brand">
     <div class="mark" aria-hidden="true">SIR</div>
     <div>
-      <h1>SIR Draft Studio</h1>
+      <h1>Inspection draft studio</h1>
       <p>Write clearly. Review as you go.</p>
     </div>
   </div>
   <div class="top-actions">
     <span id="save-status" class="save-status" role="status" aria-live="polite"></span>
-    <button id="new-draft" type="button" aria-label="Start a new blank draft">New draft</button>
-    <label class="file-button" aria-label="Import a saved draft file">
-      Import
-      <input id="import" type="file" accept=".txt,.json,application/json" aria-label="Choose draft file to import">
-    </label>
-    <button id="export-text" type="button" aria-label="Export draft as text only, without photos">Text only</button>
-    <button id="export" class="primary" type="button" aria-label="Export draft with photos as ZIP file">Export ZIP ↓</button>
+    <button id="new-draft" type="button">New draft</button>
+    <label class="file-button">Import<input id="import" type="file" accept=".txt,.json,application/json" aria-label="Import a saved draft file"></label>
+    <button id="export-text" type="button">Text only</button>
+    <button id="export" class="primary" type="button">Export with photos ↓</button>
   </div>
 </header>
 
 <details class="notice" role="note">
   <summary><strong>Draft only.</strong> Export the ZIP regularly.</summary>
-  <p>This page does not file reports. Text and attached photos stay in this browser, but browser data can be cleared. Export the ZIP regularly and import it in the SIR filer.</p>
+  <p>This page does not file reports. Text and attached photos stay in this browser, but browser data can be cleared or evicted. Export the ZIP regularly and import it in the SIR filer. A text-only export does not contain photos.</p>
 </details>
 
 <div id="download-ready" class="download-ready" hidden role="alert">
@@ -277,9 +304,8 @@ input::placeholder,textarea::placeholder{color:#9aa9a5}
 </nav>
 
 <main class="workspace">
-<div class="editor" role="form" aria-label="Inspection draft editor">
+<div class="editor">
   <div id="editor-start" tabindex="-1" class="sr-only">Editor starts here</div>
-
   <nav class="section-nav" aria-label="Jump to section">
     <a href="#details">01 Details</a>
     <a href="#photos">02 Photos</a>
@@ -287,119 +313,90 @@ input::placeholder,textarea::placeholder{color:#9aa9a5}
     <a href="#recommendation">04 Recommendation</a>
   </nav>
 
-  <section class="section" id="details" aria-labelledby="details-heading">
-    <div class="heading">
-      <div>
-        <h2 id="details-heading">Inspection details</h2>
-        <p>The essential details at the top of your report.</p>
-      </div>
-      <span class="pill" aria-hidden="true">01</span>
-    </div>
+  <section class="section" id="details">
+    <div class="heading"><div><h2>Inspection details</h2><p>The essential details that appear at the top of your report.</p></div><span class="pill">01</span></div>
     <div class="card grid" id="details-fields"></div>
+    <details class="card" style="margin-top:12px">
+      <summary>Manage saved choices</summary>
+      <p class="hint">Choices are saved in this browser only and do not sync with the desktop filer or other devices.</p>
+      <div class="grid">
+        <div class="field"><label for="choice-category">Category</label><select id="choice-category"><option value="representative">Site representative</option><option value="progress">Progress text</option><option value="closeout_method">Close-out method</option></select></div>
+        <div class="field"><label for="choice-remove">Saved choice</label><select id="choice-remove"></select><button id="remove-choice" type="button" class="small danger">Remove selected choice</button></div>
+      </div>
+    </details>
   </section>
 
-  <section class="section" id="photos" aria-labelledby="photos-heading">
-    <div class="heading">
-      <div>
-        <h2 id="photos-heading">Inspection photos</h2>
-        <p>All listed paths are filed; only referenced photos appear in the report.</p>
-      </div>
-      <span class="pill" id="photo-count" aria-live="polite">0 attached</span>
-    </div>
+  <section class="section" id="photos">
+    <div class="heading"><div><h2>Inspection photos</h2><p>All attached photos are filed; only photos you pick below appear in the report.</p></div><span class="pill" id="photo-count">0 attached</span></div>
     <div class="card">
-      <p class="hint">Take photos or choose them from your library. The first photo becomes the general view.</p>
+      <p class="hint">Take photos or choose them from your library. The first photo becomes the general view; tap a different thumbnail below to change it.</p>
       <div class="quick-photos">
-        <label class="file-button" aria-label="Take a photo with your camera">
-          📷 Take photo
-          <input id="camera" type="file" accept="image/*" capture="environment" aria-label="Capture photo">
-        </label>
-        <label class="file-button" aria-label="Choose photos from your library">
-          + Photo library
-          <input id="library" type="file" accept="image/*" multiple aria-label="Select photos from library">
-        </label>
+        <label class="file-button">📷 Take photo<input id="camera" type="file" accept="image/*" capture="environment" aria-label="Capture photo"></label>
+        <label class="file-button">+ Photo library<input id="library" type="file" accept="image/*" multiple aria-label="Select photos from library"></label>
       </div>
-      <div id="sources" role="list" aria-label="Attached photos"></div>
-      <button id="add-source" type="button" class="small" aria-label="Add a Windows file path for a photo">+ Add Windows photo path</button>
-      <button id="clear-unused" type="button" class="small" aria-label="Remove photos not in this draft from browser storage">Clear removed photos</button>
+      <div id="sources" class="photo-tiles"></div>
+      <button id="add-source" type="button" class="small">+ Add Windows photo path</button>
+      <button id="clear-unused" type="button" class="small">Clear removed photos</button>
       <p class="hint">Removed photos remain on this device until you clear them. Export old drafts first.</p>
-      <div class="grid" style="margin-top:16px">
-        <div class="field">
-          <label for="general-source">General view (Photo 1)</label>
-          <select id="general-source" data-bind="general.source" class="photo-select" aria-label="Choose which photo is the general view"></select>
-        </div>
-        <div class="field">
-          <label for="general-caption">General view caption</label>
-          <input id="general-caption" type="text" data-bind="general.caption" aria-label="Caption for the general view photo">
-        </div>
+      <div class="field" style="margin-top:14px">
+        <span class="label">General view (Photo 1)</span>
+        <div class="photo-picker" data-picker="general.source" role="group" aria-label="Choose the general view photo"></div>
+      </div>
+      <div class="field" style="margin-top:10px">
+        <label for="general-caption">General view caption</label>
+        <input id="general-caption" type="text" data-bind="general.caption">
       </div>
     </div>
   </section>
 
-  <section class="section" id="observations" aria-labelledby="observations-heading">
-    <div class="heading">
-      <div>
-        <h2 id="observations-heading">Observations &amp; actions</h2>
-        <p>Connect actions and photos to each finding.</p>
-      </div>
-      <button id="add-observation" type="button" class="small" aria-label="Add a new observation">+ Observation</button>
-    </div>
-    <div id="observation-list" role="list" aria-label="Observation list"></div>
+  <section class="section" id="observations">
+    <div class="heading"><div><h2>Observations &amp; actions</h2><p>Connect actions and photos to each finding.</p></div><button id="add-observation" type="button" class="small">+ Observation</button></div>
+    <div id="observation-list"></div>
   </section>
 
-  <section class="section" id="recommendation" aria-labelledby="recommendation-heading">
-    <div class="heading">
-      <div>
-        <h2 id="recommendation-heading">Final recommendation</h2>
-        <p>Shown beneath the actions in the report.</p>
-      </div>
-      <span class="pill" aria-hidden="true">04</span>
-    </div>
-    <div class="card">
-      <div class="field">
-        <label for="recommendation-input">Recommendation</label>
-        <textarea id="recommendation-input" data-bind="recommendation" aria-describedby="rec-hint"></textarea>
-        <small id="rec-hint">If there are no actions and the default text is unchanged, the filer replaces it with "We have no objection to the works proceeding."</small>
-      </div>
-    </div>
+  <section class="section" id="recommendation">
+    <div class="heading"><div><h2>Final recommendation</h2><p>Shown beneath the actions in the report.</p></div><span class="pill">04</span></div>
+    <div class="card"><div class="field"><label for="recommendation-input">Recommendation</label><textarea id="recommendation-input" data-bind="recommendation"></textarea><small>If there are no actions and the default text is unchanged, the filer replaces it with “We have no objection to the works proceeding.”</small></div></div>
   </section>
 </div>
 
 <aside class="preview-pane" id="preview-panel" aria-label="Report preview">
-  <div class="preview-head">
-    <div>
-      <h2>Live report preview</h2>
-      <p>Updates as you write</p>
-    </div>
-    <span class="preview-badge">Approximate layout</span>
-  </div>
-  <div id="preview" class="sheet" aria-live="polite" aria-label="Preview of the generated report"></div>
-  <p class="preview-warning">Preview is illustrative, not an exact Word rendering. Page breaks, photo sizing, report number and formatting are determined by the filer.</p>
+  <div class="preview-head"><div><h2>Live report preview</h2><p>Updates as you write</p></div><span class="preview-badge">Approximate layout</span></div>
+  <div id="preview" class="sheet"></div>
+  <p class="preview-warning">Preview is illustrative, not an exact Word rendering. Page breaks, photo sizing, report number and formatting are determined when the filer creates the Word document.</p>
 </aside>
 </main>
 
-<nav class="mobile-nav" aria-label="Switch between editor and preview">
-  <button type="button" data-view="edit" aria-label="Show editor only">✎ Write</button>
-  <button type="button" data-view="preview" aria-label="Show report preview">▤ Preview</button>
-  <button type="button" class="nav-export" id="nav-export" aria-label="Export draft with photos as ZIP file">Export ↓</button>
+<nav class="mobile-nav" aria-label="Switch view">
+  <button type="button" data-view="edit">✎ Write</button>
+  <button type="button" data-view="preview">▤ Preview</button>
+  <button type="button" class="nav-export" id="nav-export">Export ↓</button>
 </nav>
 
 <script>
 "use strict";
-const OPEN = "Proceeding prior to resolving the actions above is at the contractor's risk.";
+const OPEN = "Proceeding prior to resolving the actions above is at the contractor’s risk.";
 const CLOSED = "We have no objection to the works proceeding.";
 const STORAGE = "sir-draft-studio-v1";
+const CHOICE_STORAGE = "sir-draft-studio-choices-v1";
+const INITIAL_CHOICES = {representative:["Kate","Kate Griffiths"],progress:[],closeout_method:["Provide photos","Contractor to provide confirmation"]};
+const FIXED_CHOICES = {
+  time:Array.from({length:96},(_,i)=>{const hour=Math.floor(i/4),minute=(i%4)*15;return `${hour%12||12}:${String(minute).padStart(2,"0")}${hour<12?"am":"pm"}`;}),
+  weather:["Sunny","Cloudy","Overcast","Rainy","Windy","Showers","Sunny and cloudy"],
+  safety_board:["Viewed and updated recently","Up to date","Outdated"]
+};
+let savedChoices=JSON.parse(JSON.stringify(INITIAL_CHOICES)), choicesUnavailable=false;
 const detailKeys = ["title","date","arrival","departure","representative","employees","weather","safety_board","scope","completed_by","owner","completion_date"];
 const textKeys = ["progress","safety_issues"];
 const blankObservation = () => ({description:"",has_actions:false,has_photos:false,actions:[],photos:[]});
-const today = () => { const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
-const formatDate = (iso) => { if(!iso) return ""; const m=iso.match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[3]}/${m[2]}/${m[1]}` : iso; };
-const parseOldDate = (val) => { const m=val.match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : val; };
+const today = () => { const d=new Date(); return `${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}/${d.getFullYear()}`; };
 const initial = () => ({version:1,project:"",details:{title:"",date:today(),arrival:"",departure:"",representative:"",employees:"",weather:"",safety_board:"",scope:"",completed_by:"Kavindith Pulahinge",owner:"",completion_date:today()},text:{progress:"",safety_issues:"General trip hazards noted as expected. Site generally tidy."},recommendation:OPEN,sources:[],general:{source:"",caption:"General view"},observations:[blankObservation()]});
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const el = id => document.getElementById(id);
 let draft=initial(), photoUrls=new Map(), restoreFailed=false, saveAlerted=false;
 const pendingPhotoKeys=new Set();
 const photoName = path => path.startsWith("phone:") ? path.slice(path.indexOf(":",6)+1) : path;
+const shortName = path => photoName(path).split(/[\\/]/).pop();
 const extension = name => (name.match(/\.(jpe?g|png|heic|heif)$/i)||[])[1]?.toLowerCase();
 
 // ── Photo storage (IndexedDB) ──
@@ -414,25 +411,16 @@ function openPhotos(){
 }
 const photoDB=Promise.resolve().then(openPhotos);
 photoDB.catch(()=>{});
-
 async function photoGet(key){
   const db=await photoDB;
-  return new Promise((resolve,reject)=>{
-    const tx=db.transaction("photos","readonly"),request=tx.objectStore("photos").get(key);
-    request.onsuccess=()=>resolve(request.result);
-    request.onerror=()=>reject(request.error);
-    tx.onabort=()=>reject(tx.error || new Error("Photo read failed"));
-  });
+  return new Promise((resolve,reject)=>{const tx=db.transaction("photos","readonly"),request=tx.objectStore("photos").get(key);
+    request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);tx.onabort=()=>reject(tx.error || new Error("Photo read failed"));});
 }
 async function photoPut(key,file){
   const db=await photoDB;
-  return new Promise((resolve,reject)=>{
-    const tx=db.transaction("photos","readwrite");
+  return new Promise((resolve,reject)=>{const tx=db.transaction("photos","readwrite");
     tx.objectStore("photos").put({blob:file,name:file.name},key);
-    tx.oncomplete=()=>resolve();
-    tx.onerror=()=>reject(tx.error || new Error("Photo save failed"));
-    tx.onabort=()=>reject(tx.error || new Error("Photo save failed"));
-  });
+    tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error || new Error("Photo save failed"));tx.onabort=()=>reject(tx.error || new Error("Photo save failed"));});
 }
 async function clearUnusedPhotos(){
   const db=await photoDB;
@@ -440,9 +428,7 @@ async function clearUnusedPhotos(){
     const tx=db.transaction("photos","readwrite"),store=tx.objectStore("photos"),request=store.getAllKeys();
     let count=0;
     request.onsuccess=()=>{for(const key of request.result)if(!draft.sources.includes(key)&&!pendingPhotoKeys.has(key)){store.delete(key);count++;}};
-    tx.oncomplete=()=>resolve(count);
-    tx.onerror=()=>reject(tx.error || new Error("Could not clear photos"));
-    tx.onabort=()=>reject(tx.error || new Error("Could not clear photos"));
+    tx.oncomplete=()=>resolve(count);tx.onerror=()=>reject(tx.error || new Error("Could not clear photos"));tx.onabort=()=>reject(tx.error || new Error("Could not clear photos"));
   });
 }
 function showPhoto(key,blob){
@@ -498,159 +484,124 @@ function valid(data,allowEmptySources=false){
       Array.isArray(o.photos) && o.photos.every(p=>stringFields(p,["source","caption"])));
 }
 
-// ── Save / restore ──
+// ── Save ──
 function save(){
   if(restoreFailed){el("save-status").textContent="Previous draft could not be restored — export your draft";return false;}
   try { localStorage.setItem(STORAGE,JSON.stringify(draft)); el("save-status").textContent="Saved";saveAlerted=false;return true; }
-  catch(error){ el("save-status").textContent=`Save failed — export now`;if(!saveAlerted){saveAlerted=true;alert(`Browser draft save failed: ${error.message}. Export your draft now.`);}return false; }
+  catch(error){ el("save-status").textContent="Save failed — export now";if(!saveAlerted){saveAlerted=true;alert(`Browser draft save failed: ${error.message}. Your latest changes may be lost on reload; export them now.`);}return false; }
 }
 function setValue(path,value){const parts=path.split(".");let current=draft;for(const part of parts.slice(0,-1)) current=current[part];current[parts.at(-1)]=value;}
 function getValue(path){return path.split(".").reduce((v,k)=>v[k],draft);}
 
-// ── Fields config: [path, label, placeholder, cssClass, inputType] ──
-const fields=[
-  ["details.title","Inspection type / folder title","e.g. Lift pit base pre-pour","span2","text"],
-  ["details.date","Inspection date","","","date"],
-  ["details.representative","Site representative","","","text"],
-  ["details.arrival","Arrival time","","","time"],
-  ["details.departure","Departure time","","","time"],
-  ["details.employees","Employees on site","e.g. 10+","","text"],
-  ["details.weather","Weather / conditions","e.g. Sunny","","text"],
-  ["text.progress","Progress and site activities","","span2","textarea"],
-  ["details.safety_board","Health and safety board","e.g. Viewed and updated recently","","text"],
-  ["details.scope","Inspection scope","e.g. Lift pit base pre-pour","","text"],
-  ["text.safety_issues","Health and safety notes","","span2","textarea"],
-  ["details.completed_by","Completed by","","","text"],
-  ["details.owner","Output owner initials","","","text"],
-  ["details.completion_date","Issued / completed date","","","date"],
-  ["project","Project Construction Services folder","Full path from filer profile","span2","text"]
-];
+// ── Saved choices ──
+function loadChoices(){
+  try{
+    const stored=localStorage.getItem(CHOICE_STORAGE);
+    if(stored){
+      const data=JSON.parse(stored);
+      if(!exact(data,Object.keys(INITIAL_CHOICES)) || !Object.values(data).every(list=>Array.isArray(list)&&list.every(value=>typeof value==="string"&&value.trim())))
+        throw new Error("Saved choices have an invalid format");
+      savedChoices=data;
+    }
+  }catch(error){choicesUnavailable=true;alert(`Could not load saved choices: ${error.message}. Saving or removing choices is disabled to protect the existing data.`);}
+}
+function writeChoices(updated){
+  if(choicesUnavailable){alert("Saved choices are unavailable; existing data has not been overwritten.");return false;}
+  try{localStorage.setItem(CHOICE_STORAGE,JSON.stringify(updated));savedChoices=updated;renderChoiceOptions();return true;}
+  catch(error){alert(`Could not save choices on this device: ${error.message}`);return false;}
+}
+function saveChoice(category,path){
+  const value=getValue(path).trim();
+  if(!value){alert("Enter a value before saving it as a choice.");return;}
+  if(savedChoices[category].some(item=>item.toLowerCase()===value.toLowerCase())){alert("That choice is already saved on this device.");return;}
+  if(writeChoices({...savedChoices,[category]:[...savedChoices[category],value]}))alert("Choice saved on this device.");
+}
+function choiceSelect(category,path,label){
+  return `<select data-choice-list="${esc(category)}" data-choice-target="${esc(path)}" aria-label="Choose ${esc(label)}"><option value="">Choose ${esc(label)} or type below</option></select>`;
+}
+function renderChoiceOptions(){
+  document.querySelectorAll("[data-choice-list]").forEach(node=>{
+    const options=FIXED_CHOICES[node.dataset.choiceList] || savedChoices[node.dataset.choiceList];
+    const placeholder=node.dataset.choiceList==="progress"?"Insert saved progress text":"Choose an option or type below";
+    node.replaceChildren(new Option(options.length?placeholder:"No saved choices yet",""));
+    options.forEach(value=>node.add(new Option(value,value)));
+    if(node.dataset.choiceTarget)node.value=options.includes(getValue(node.dataset.choiceTarget))?getValue(node.dataset.choiceTarget):"";
+  });
+  const category=el("choice-category").value,remove=el("choice-remove");
+  remove.replaceChildren(new Option(savedChoices[category].length?"Select a saved choice":"No saved choices",""));
+  savedChoices[category].forEach(value=>remove.add(new Option(value,value)));
+}
 
+// ── Detail fields ──
+const fields=[
+  ["details.title","Inspection type / folder title","e.g. Lift pit base pre-pour","span2"],
+  ["details.date","Inspection date","dd/mm/yyyy",""],["details.representative","Site representative","",""],
+  ["details.arrival","Arrival time","e.g. 8:45am",""],["details.departure","Departure time","e.g. 9:30am",""],
+  ["details.employees","Employees on site","e.g. 10+",""],["details.weather","Weather / conditions","e.g. Sunny",""],
+  ["text.progress","Progress and site activities","","span2","textarea"],
+  ["details.safety_board","Health and safety board","e.g. Viewed and updated recently",""],
+  ["details.scope","Inspection scope","e.g. Lift pit base pre-pour",""],
+  ["text.safety_issues","Health and safety notes","","span2","textarea"],
+  ["details.completed_by","Completed by","",""],["details.owner","Output owner initials","",""],
+  ["details.completion_date","Issued / completed date","dd/mm/yyyy",""],
+  ["project","Project Construction Services folder","Full path from filer profile","span2"]
+];
 function renderFields(){
+  const categories={"details.representative":"representative","details.arrival":"time","details.departure":"time","details.weather":"weather","details.safety_board":"safety_board"};
   el("details-fields").innerHTML=fields.map(([path,label,placeholder,cls,type])=>{
-    const id=`f-${path.replace(/\./g,"-")}`;
-    if(type==="textarea")
-      return `<div class="field ${cls}"><label for="${id}">${esc(label)}</label><textarea id="${id}" data-bind="${esc(path)}" placeholder="${esc(placeholder)}"></textarea></div>`;
-    if(type==="date")
-      return `<div class="field ${cls}"><label for="${id}">${esc(label)}</label><input id="${id}" type="date" data-bind="${esc(path)}"></div>`;
-    if(type==="time")
-      return `<div class="field ${cls}"><label for="${id}">${esc(label)}</label><input id="${id}" type="time" data-bind="${esc(path)}"></div>`;
-    return `<div class="field ${cls}"><label for="${id}">${esc(label)}</label><input id="${id}" type="text" data-bind="${esc(path)}" placeholder="${esc(placeholder)}"></div>`;
+    const picker=categories[path]?choiceSelect(categories[path],path,label):path==="text.progress"?'<select data-choice-list="progress" aria-label="Insert saved progress text"></select>':"";
+    const input=type==="textarea"?`<textarea id="f-${esc(path)}" data-bind="${esc(path)}" placeholder="${esc(placeholder)}"></textarea>`:`<input id="f-${esc(path)}" type="text" data-bind="${esc(path)}" placeholder="${esc(placeholder)}"${/date$/.test(path)?' inputmode="numeric"':""}>`;
+    const category=path==="details.representative"?"representative":path==="text.progress"?"progress":"";
+    const button=category?`<button type="button" class="small" data-save-choice="${category}" data-choice-path="${esc(path)}">Save ${category==="progress"?"text":"choice"}</button>`:"";
+    return `<div class="field ${cls}"><label for="f-${esc(path)}">${esc(label)}</label>${picker}${input}${button}</div>`;
   }).join("");
 }
+function syncFields(){document.querySelectorAll("[data-bind]").forEach(node=>{node.value=getValue(node.dataset.bind) ?? "";});renderPickers();renderChoiceOptions();}
 
-function syncFields(){
-  document.querySelectorAll("[data-bind]").forEach(node=>{
-    node.value=getValue(node.dataset.bind) ?? "";
-  });
-  updateSelects();
+// ── Photos: tiles and thumbnail pickers ──
+function thumb(path,index){
+  const url=photoUrls.get(path);
+  const img=url?`<img src="${esc(url)}" alt="Attached photo ${index+1}" loading="lazy">`:`<span>${path?"No image on this device":"No photo yet"}</span>`;
+  return `<div class="tile-img">${img}<span class="tile-num">${index+1}</span></div>`;
 }
-
 function renderSources(){
   el("photo-count").textContent=`${draft.sources.length} attached`;
   el("sources").innerHTML=draft.sources.map((path,i)=>{
-    const name=path.startsWith("phone:")?photoName(path):path;
-    const saved=photoUrls.has(path);
-    const isPhone=path.startsWith("phone:")||saved;
-    return `<div class="source" role="listitem" aria-label="Photo ${i+1}: ${esc(name)}">
-      <div class="input-line">
-        <input type="text" aria-label="File path for photo ${i+1}" data-source="${i}" value="${esc(name)}" ${isPhone?"readonly":""} placeholder="C:\\path\\to\\photo.jpg">
-        <label class="file-button small" aria-label="${saved?"Replace":"Attach"} image for photo ${i+1}">
-          ${saved?"Replace":"Attach"}
-          <input type="file" accept="image/*" data-preview-file="${i}" aria-label="Choose image file">
-        </label>
-        <button type="button" class="small danger" data-remove-source="${i}" aria-label="Remove photo ${i+1}: ${esc(name)}">Remove</button>
-      </div>
-      <div class="thumb-status ${saved?"":"storage-warning"}">${saved?"✓ Photo saved on device":"⚠ Photo not attached for ZIP export"}</div>
-    </div>`;
-  }).join("") || '<p class="empty" role="listitem">No photos attached yet.</p>';
-  updateSelects();
+    const saved=photoUrls.has(path), phone=path.startsWith("phone:");
+    const nameField=phone?`<div class="tile-name">${esc(shortName(path))}</div>`:`<input type="text" aria-label="Photo ${i+1} file path" data-source="${i}" value="${esc(path)}" ${saved?"readonly":""} placeholder="C:\\path\\to\\photo.jpg">`;
+    return `<div class="photo-tile">${thumb(path,i)}<div class="tile-body">${nameField}
+      <div class="tile-status ${saved?"":"storage-warning"}">${saved?"✓ Saved on this device":"⚠ Not attached for ZIP"}</div>
+      <div class="tile-actions"><label class="file-button small">${saved?"Replace":"Attach"}<input type="file" accept="image/*" data-preview-file="${i}" aria-label="Choose image for photo ${i+1}"></label><button type="button" class="small danger" data-remove-source="${i}" aria-label="Remove photo ${i+1}">Remove</button></div></div></div>`;
+  }).join("") || '<p class="empty">No photos attached yet.</p>';
+  renderPickers();
 }
-
-function photoOptions(selected){
+function renderPickers(){
   const paths=draft.sources.filter(Boolean);
-  let html='<option value="">Choose photo</option>';
-  if(selected && !paths.includes(selected)) html+=`<option value="${esc(selected)}" selected>${esc(photoName(selected))} (not in list)</option>`;
-  return html+paths.map(p=>`<option value="${esc(p)}" ${p===selected?"selected":""}>${esc(photoName(p))}</option>`).join("");
+  document.querySelectorAll("[data-picker]").forEach(node=>{
+    const target=node.dataset.picker, selected=getValue(target);
+    const tiles=paths.map(p=>`<button type="button" class="pick" data-pick="${esc(p)}" data-pick-target="${esc(target)}" aria-pressed="${p===selected}" aria-label="Use attached photo ${draft.sources.indexOf(p)+1}">${thumb(p,draft.sources.indexOf(p))}<span class="pick-label">${p===selected?"✓ Selected":esc(shortName(p))}</span></button>`).join("");
+    const warn=selected&&!paths.includes(selected)?`<div class="picker-warn">Selected photo ${esc(shortName(selected))} is not in the attached list.</div>`:"";
+    node.innerHTML=(tiles||'<div class="picker-empty">Attach photos above, then tap one here.</div>');
+    const old=node.parentElement.querySelector(`.picker-warn[data-for="${CSS.escape(target)}"]`);if(old)old.remove();
+    if(warn)node.insertAdjacentHTML("afterend",warn.replace('class="picker-warn"',`class="picker-warn" data-for="${esc(target)}"`));
+  });
 }
-function updateSelects(){document.querySelectorAll(".photo-select").forEach(node=>{node.innerHTML=photoOptions(getValue(node.dataset.bind));});}
 
+// ── Observations ──
 function renderObservations(){
-  const count=draft.observations.length;
-  el("observation-list").innerHTML=draft.observations.map((o,i)=>`
-    <article class="card obs-card" role="listitem" aria-label="Observation ${i+1} of ${count}">
-      <div class="obs-top">
-        <span class="obs-title" id="obs-heading-${i}">Observation ${i+1}</span>
-        <button type="button" class="small" data-quick-action="${i}" aria-label="Add action to observation ${i+1}">+ Action</button>
-        <button type="button" class="small danger" data-remove-observation="${i}" aria-label="Remove observation ${i+1}">Remove</button>
-      </div>
-
-      <div class="field">
-        <label for="obs-${i}">What did you observe?</label>
-        <textarea id="obs-${i}" data-bind="observations.${i}.description" placeholder="Describe the finding..." aria-labelledby="obs-heading-${i}"></textarea>
-      </div>
-
-      <div class="quick-photos">
-        <label class="file-button small" aria-label="Take a photo for observation ${i+1}">
-          📷 Photo
-          <input type="file" accept="image/*" capture="environment" data-observation-camera="${i}" aria-label="Capture photo for observation ${i+1}">
-        </label>
-        <label class="file-button small" aria-label="Choose photos for observation ${i+1}">
-          + Library
-          <input type="file" accept="image/*" multiple data-observation-library="${i}" aria-label="Select photos for observation ${i+1}">
-        </label>
-      </div>
-
-      <label class="toggle">
-        <input type="checkbox" data-toggle-action="${i}" ${o.has_actions?"checked":""} aria-label="Enable actions for observation ${i+1}">
-        Add actions
-      </label>
-
-      ${o.has_actions?`<div class="subcard" aria-label="Actions for observation ${i+1}">
-        <div class="subhead"><strong>Actions to close out</strong><button type="button" class="small" data-add-action="${i}" aria-label="Add another action to observation ${i+1}">+ Action</button></div>
-        <div class="stack">${o.actions.map((a,j)=>`
-          <div class="grid">
-            <div class="field span2">
-              <label for="action-${i}-${j}">Action ${j+1}</label>
-              <div class="input-line">
-                <textarea id="action-${i}-${j}" class="compact" rows="2" data-bind="observations.${i}.actions.${j}.text" placeholder="What needs to happen?"></textarea>
-                <button type="button" class="small danger" data-remove-action="${i},${j}" aria-label="Remove action ${j+1} from observation ${i+1}">Remove</button>
-              </div>
-            </div>
-            <div class="field span2">
-              <label for="method-${i}-${j}">Close-out method</label>
-              <input id="method-${i}-${j}" type="text" data-bind="observations.${i}.actions.${j}.method" placeholder="e.g. Provide photos">
-            </div>
-          </div>`).join("") || '<div class="empty">Add an action or uncheck Add actions.</div>'}</div>
-      </div>`:""}
-
-      <label class="toggle">
-        <input type="checkbox" data-toggle-photo="${i}" ${o.has_photos?"checked":""} aria-label="Enable photo references for observation ${i+1}">
-        Reference photos
-      </label>
-
-      ${o.has_photos?`<div class="subcard" aria-label="Photo references for observation ${i+1}">
-        <div class="subhead"><strong>Referenced photos</strong><button type="button" class="small" data-add-photo="${i}" aria-label="Add photo reference to observation ${i+1}">+ Reference</button></div>
-        <div class="stack">${o.photos.map((p,j)=>`
-          <div class="grid">
-            <div class="field span2">
-              <label for="photo-${i}-${j}">Photo</label>
-              <div class="input-line">
-                <select id="photo-${i}-${j}" class="photo-select" data-bind="observations.${i}.photos.${j}.source" aria-label="Choose photo for reference ${j+1} in observation ${i+1}"></select>
-                <button type="button" class="small danger" data-remove-photo="${i},${j}" aria-label="Remove photo reference ${j+1} from observation ${i+1}">Remove</button>
-              </div>
-            </div>
-            <div class="field span2">
-              <label for="caption-${i}-${j}">Caption</label>
-              <input id="caption-${i}-${j}" type="text" data-bind="observations.${i}.photos.${j}.caption" placeholder="Describe the photo">
-            </div>
-          </div>`).join("") || '<div class="empty">Add a reference or uncheck Reference photos.</div>'}</div>
-      </div>`:""}
-    </article>`).join("") || '<div class="card empty" role="listitem">Add an observation to start writing.</div>';
+  el("observation-list").innerHTML=draft.observations.map((o,i)=>`<article class="card obs-card">
+    <div class="obs-top"><span class="obs-title">Observation ${i+1}</span><button type="button" class="small" data-quick-action="${i}">+ Action</button><button type="button" class="small danger" data-remove-observation="${i}">Remove</button></div>
+    <div class="field"><label for="obs-${i}">What did you observe?</label><textarea id="obs-${i}" data-bind="observations.${i}.description" placeholder="Describe the finding..."></textarea></div>
+    <div class="quick-photos"><label class="file-button small">📷 Take photo<input type="file" accept="image/*" capture="environment" data-observation-camera="${i}" aria-label="Take photo for observation ${i+1}"></label><label class="file-button small">+ Photo library<input type="file" accept="image/*" multiple data-observation-library="${i}" aria-label="Choose photos for observation ${i+1}"></label></div>
+    <label class="toggle"><input type="checkbox" data-toggle-action="${i}" ${o.has_actions?"checked":""}> Add actions</label>
+    ${o.has_actions?`<div class="subcard"><div class="subhead"><strong>Actions to close out</strong><button type="button" class="small" data-add-action="${i}">+ Action</button></div><div class="stack">${o.actions.map((a,j)=>`<div class="grid"><div class="field span2"><label for="action-${i}-${j}">Action ${j+1}</label><div class="input-line"><textarea id="action-${i}-${j}" class="compact" rows="2" data-bind="observations.${i}.actions.${j}.text" placeholder="What needs to happen?"></textarea><button type="button" class="small danger" data-remove-action="${i},${j}">Remove</button></div></div><div class="field span2"><label for="method-${i}-${j}">Close-out method</label>${choiceSelect("closeout_method",`observations.${i}.actions.${j}.method`,"close-out method")}<input id="method-${i}-${j}" type="text" data-bind="observations.${i}.actions.${j}.method" placeholder="e.g. Provide photos"><button type="button" class="small" data-save-choice="closeout_method" data-choice-path="observations.${i}.actions.${j}.method">Save choice</button></div></div>`).join("") || '<div class="empty">Add an action or uncheck Add actions.</div>'}</div></div>`:""}
+    <label class="toggle"><input type="checkbox" data-toggle-photo="${i}" ${o.has_photos?"checked":""}> Reference photos</label>
+    ${o.has_photos?`<div class="subcard"><div class="subhead"><strong>Referenced photos</strong><button type="button" class="small" data-add-photo="${i}">+ Reference</button></div><div class="stack">${o.photos.map((p,j)=>`<div class="grid"><div class="field span2"><div class="subhead"><span class="label">Photo reference ${j+1}</span><button type="button" class="small danger" data-remove-photo="${i},${j}">Remove</button></div><div class="photo-picker" data-picker="observations.${i}.photos.${j}.source" role="group" aria-label="Choose photo for reference ${j+1}"></div></div><div class="field span2"><label for="caption-${i}-${j}">Caption</label><input id="caption-${i}-${j}" type="text" data-bind="observations.${i}.photos.${j}.caption" placeholder="Describe the photo"></div></div>`).join("") || '<div class="empty">Add a reference or uncheck Reference photos.</div>'}</div></div>`:""}
+  </article>`).join("") || '<div class="card empty">Add an observation to start writing.</div>';
   syncFields();
 }
 
-// ── Preview builder ──
+// ── Preview ──
 function sentence(text){text=text.trim();return !text||/[.!?]$/.test(text)?text:text+".";}
 function buildPreview(){
   const d=draft.details, actions=[], photos=[draft.general], numbers=new Map();
@@ -670,18 +621,14 @@ function buildPreview(){
     return esc((refs.length?sentence(o.description):o.description.trim())+(refs.length?" "+refs.join(" "):""));
   });
   const val=(v,placeholder="—")=>esc(v?.trim()||placeholder);
-  const displayDate=(v)=>{const f=formatDate(v);return val(f||v);};
   const recommendation=actions.length===0 && draft.recommendation.trim()===OPEN?CLOSED:draft.recommendation;
   const rows=photos.map((p,i)=>{
-    const url=photoUrls.get(p.source);
-    const alt=p.caption||`Photo ${i+1}`;
-    const body=url?`<img src="${esc(url)}" alt="${esc(alt)}">`:`<span>${p.source?"Select this file for preview":"Choose a photo"}</span>`;
+    const url=photoUrls.get(p.source), body=url?`<img src="${esc(url)}" alt="${esc(p.caption || `Photo ${i+1}`)}">`:`<span>${p.source?"Photo not on this device":"Choose a photo"}</span>`;
     return `<div class="doc-photo"><div class="doc-photo-visual">${body}</div><div class="doc-photo-caption">Photo ${i+1} - ${val(p.caption)}</div></div>`;
   }).join("");
-
   el("preview").innerHTML=`<div class="doc-logo">WSP</div><div class="doc-title">Site Inspection Report - Structural - SIR xxxx</div>
   <table class="doc-table"><tr><th>Document ID</th><td>NCH-WSP-ST-SIR-xxxx</td><th>Revision:</th><td>01</td></tr>
-  <tr><th>Inspection Date:</th><td>${displayDate(d.date)}</td><th>Arrival / Departure:</th><td>${val([d.arrival,d.departure].filter(Boolean).join(" - "))}</td></tr>
+  <tr><th>Inspection Date:</th><td>${val(d.date)}</td><th>Arrival / Departure:</th><td>${val([d.arrival,d.departure].filter(Boolean).join(" - "))}</td></tr>
   <tr><th>Project Name:</th><td colspan="3">Lincoln University – New Catered Hall</td></tr><tr><th>Address:</th><td colspan="3">21 Ellesmere Junction Road, Lincoln</td></tr>
   <tr><th>Project Number:</th><td>6-PM034.01</td><th>Consent Number:</th><td>BC262394</td></tr><tr><th>Contractor:</th><td colspan="3">BESIX Watpac NZ</td></tr>
   <tr><th>Site Representative:</th><td colspan="3">${val(d.representative)}</td></tr><tr><th>Weather / Conditions:</th><td colspan="3">${val(d.weather)}</td></tr></table>
@@ -689,26 +636,22 @@ function buildPreview(){
   <table class="doc-table"><tr><th>Health &amp; Safety and Environmental Compliance</th></tr><tr><td>Health and Safety Board – ${val(sentence(d.safety_board))}${draft.text.safety_issues.trim()?"\n"+esc(draft.text.safety_issues.trim()):""}</td></tr></table>
   <table class="doc-table"><tr><th>Scope of Inspection Type:</th></tr><tr><td>${val(d.scope)}</td></tr></table>
   <table class="doc-table"><tr><th>Observations</th></tr><tr><td><p>The following observations were made in relation to the construction documentation:</p><ol>${observations.map(o=>`<li>${o||"—"}</li>`).join("")}</ol></td></tr></table>
-  <table class="doc-table"><tr><th colspan="4">Actions</th></tr><tr><td colspan="4">${actions.length?`<p>The following issues were identified and are non-compliant with the construction documentation:</p><ol>${actions.map(a=>`<li>${esc(sentence(a.text))} <strong>${esc(a.method.trim())}</strong></li>`).join("")}</ol>`:"<p>No actions.</p>"}<p><strong>${val(recommendation)}</strong></p></td></tr><tr><th>Completed by:</th><td>${val(d.completed_by)}</td><th>Date:</th><td>${displayDate(d.completion_date)} (01)</td></tr></table>
+  <table class="doc-table"><tr><th colspan="4">Actions</th></tr><tr><td colspan="4">${actions.length?`<p>The following issues were identified and are non-compliant with the construction documentation:</p><ol>${actions.map(a=>`<li>${esc(sentence(a.text))} <strong>${esc(a.method.trim())}</strong></li>`).join("")}</ol>`:"<p>No actions.</p>"}<p><strong>${val(recommendation)}</strong></p></td></tr><tr><th>Completed by:</th><td>${val(d.completed_by)}</td><th>Date:</th><td>${val(d.completion_date)} (01)</td></tr></table>
   <table class="doc-table"><tr><th>Explanatory Statement</th></tr><tr><td>WSP is engaged to inspect to CM3 which involves review, preferable at the earliest opportunity, a sample of each important work procedure, to check for compliance with the construction documentation. As such, WSP is not required to inspect every item, and the Contractor is to ensure their own quality assurance checks are undertaken.\nAll works shall be undertaken in accordance with the Construction documentation and all relevant New Zealand Standards.\n\nThis is not considered a Contract Instruction and is discipline specific. The Engineers Representative to incorporate other disciplines in the Contract Instruction.</td></tr></table>
   <table class="doc-table"><tr><th>PHOTOS</th></tr></table><div class="doc-photo-grid">${rows}</div>`;
 }
-
 function refresh(){renderSources();renderObservations();syncFields();buildPreview();save();}
 function update(){buildPreview();save();}
 
-// ── Event handlers ──
+// ── Events ──
 document.addEventListener("error",event=>{
-  if(event.target.matches?.(".doc-photo-visual img")){
-    const message=document.createElement("span");
-    message.textContent="Preview unavailable";
-    event.target.replaceWith(message);
+  if(event.target.matches?.(".doc-photo-visual img,.tile-img img")){
+    const message=document.createElement("span");message.textContent="Preview unavailable; the photo is still saved.";event.target.replaceWith(message);
   }
 },true);
-
 document.addEventListener("input",event=>{
   const node=event.target;
-  if(node.dataset.bind){setValue(node.dataset.bind,node.value);update();}
+  if(node.dataset.bind){setValue(node.dataset.bind,node.value);document.querySelectorAll("[data-choice-target]").forEach(select=>{if(select.dataset.choiceTarget===node.dataset.bind)select.value=Array.from(select.options).some(option=>option.value===node.value)?node.value:"";});update();}
   if(node.dataset.source!==undefined){
     const i=Number(node.dataset.source),old=draft.sources[i],value=node.value;
     draft.sources[i]=value;
@@ -717,12 +660,23 @@ document.addEventListener("input",event=>{
       draft.observations.forEach(o=>o.photos.forEach(p=>{if(p.source===old)p.source=value;}));
     }
     if(old!==value && photoUrls.has(old)){URL.revokeObjectURL(photoUrls.get(old));photoUrls.delete(old);}
-    updateSelects();update();
+    renderPickers();update();
   }
 });
-
 document.addEventListener("change",async event=>{
   const node=event.target;
+  if(node.dataset.choiceList!==undefined && node.value){
+    if(node.dataset.choiceList==="progress"){
+      const current=draft.text.progress;draft.text.progress=current+(current.trim()?"\n":"")+node.value;
+      el("f-text.progress").value=draft.text.progress;node.value="";update();
+    }else if(node.dataset.choiceTarget){
+      setValue(node.dataset.choiceTarget,node.value);
+      const input=Array.from(document.querySelectorAll("[data-bind]")).find(item=>item.dataset.bind===node.dataset.choiceTarget);
+      if(input)input.value=node.value;
+      update();
+    }
+  }
+  if(node.id==="choice-category")renderChoiceOptions();
   if(node.dataset.bind){setValue(node.dataset.bind,node.value);update();}
   if(node.dataset.toggleAction!==undefined){const o=draft.observations[node.dataset.toggleAction];o.has_actions=node.checked;if(o.has_actions&&!o.actions.length)o.actions.push({text:"",method:""});renderObservations();update();}
   if(node.dataset.togglePhoto!==undefined){const o=draft.observations[node.dataset.togglePhoto];o.has_photos=node.checked;if(o.has_photos&&!o.photos.length)o.photos.push({source:"",caption:""});renderObservations();update();}
@@ -734,7 +688,7 @@ document.addEventListener("change",async event=>{
   }
   if(node.dataset.previewFile!==undefined && node.files.length){
     const path=draft.sources[Number(node.dataset.previewFile)];
-    if(!path){alert("Enter the full file path before choosing its preview image.");node.value="";return;}
+    if(!path){alert("Enter the full file path before choosing its image.");node.value="";return;}
     const file=node.files[0];
     if(!extension(file.name) || !file.size || file.size>50*1024*1024){alert("Choose a non-empty JPG, PNG, HEIC or HEIF photo no larger than 50 MB.");node.value="";return;}
     if(!path.startsWith("phone:") && path.split(/[\\/]/).pop().toLowerCase()!==file.name.toLowerCase()){
@@ -745,26 +699,20 @@ document.addEventListener("change",async event=>{
     finally{node.value="";}
   }
 });
-
 document.addEventListener("click",event=>{
   const b=event.target.closest("button");if(!b)return;
   const pair=value=>value.split(",").map(Number);
+  if(b.dataset.pick!==undefined){setValue(b.dataset.pickTarget,b.dataset.pick);renderPickers();update();return;}
+  if(b.dataset.saveChoice!==undefined){saveChoice(b.dataset.saveChoice,b.dataset.choicePath);}
+  if(b.id==="remove-choice"){
+    const category=el("choice-category").value,value=el("choice-remove").value;
+    if(!value){alert("Select a saved choice to remove.");return;}
+    if(confirm("Remove this saved choice from this browser?"))writeChoices({...savedChoices,[category]:savedChoices[category].filter(item=>item!==value)});
+  }
   if(b.id==="add-source"){draft.sources.push("");renderSources();update();}
-  if(b.dataset.removeSource!==undefined){
-    const i=Number(b.dataset.removeSource),path=draft.sources[i];
-    if(path&&(draft.general.source===path||draft.observations.some(o=>o.photos.some(p=>p.source===path)))){
-      alert("This photo is referenced by the report. Choose a different photo before removing it.");return;
-    }
-    draft.sources.splice(i,1);
-    if(photoUrls.has(path)){URL.revokeObjectURL(photoUrls.get(path));photoUrls.delete(path);}
-    renderSources();update();
-  }
+  if(b.dataset.removeSource!==undefined){const i=Number(b.dataset.removeSource),path=draft.sources[i];if(path&&(draft.general.source===path||draft.observations.some(o=>o.photos.some(p=>p.source===path)))){alert("This photo is used in the report. Pick a different photo first, then remove it.");return;}draft.sources.splice(i,1);if(photoUrls.has(path)){URL.revokeObjectURL(photoUrls.get(path));photoUrls.delete(path);}renderSources();update();}
   if(b.id==="add-observation"){draft.observations.push(blankObservation());renderObservations();update();}
-  if(b.dataset.quickAction!==undefined){
-    const o=draft.observations[b.dataset.quickAction];o.has_actions=true;o.actions.push({text:"",method:""});
-    renderObservations();update();
-    el(`action-${b.dataset.quickAction}-${o.actions.length-1}`)?.focus();
-  }
+  if(b.dataset.quickAction!==undefined){const o=draft.observations[b.dataset.quickAction];o.has_actions=true;o.actions.push({text:"",method:""});renderObservations();update();el(`action-${b.dataset.quickAction}-${o.actions.length-1}`)?.focus();}
   if(b.dataset.removeObservation!==undefined){draft.observations.splice(Number(b.dataset.removeObservation),1);renderObservations();update();}
   if(b.dataset.addAction!==undefined){draft.observations[b.dataset.addAction].actions.push({text:"",method:""});renderObservations();update();}
   if(b.dataset.removeAction!==undefined){const [i,j]=pair(b.dataset.removeAction);draft.observations[i].actions.splice(j,1);renderObservations();update();}
@@ -772,45 +720,37 @@ document.addEventListener("click",event=>{
   if(b.dataset.removePhoto!==undefined){const [i,j]=pair(b.dataset.removePhoto);draft.observations[i].photos.splice(j,1);renderObservations();update();}
 });
 
-// ── View switching ──
+// ── Views ──
 function setView(view){
-  document.body.classList.remove("view-edit","view-split","view-preview");
-  document.body.classList.add(`view-${view}`);
+  document.body.classList.remove("view-edit","view-split","view-preview");document.body.classList.add(`view-${view}`);
   document.querySelectorAll("[data-view]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.view===view)));
   window.scrollTo(0,0);
 }
 document.querySelectorAll("[data-view]").forEach(button=>button.addEventListener("click",()=>setView(button.dataset.view)));
 setView(matchMedia("(max-width:760px)").matches?"edit":"split");
 
-// ── Clear unused ──
+// ── Hide the bottom bar while the keyboard is up ──
+const typingField=node=>node?.matches?.('input[type=text],textarea');
+document.addEventListener("focusin",event=>{if(typingField(event.target))document.body.classList.add("typing");});
+document.addEventListener("focusout",()=>{setTimeout(()=>{if(!typingField(document.activeElement))document.body.classList.remove("typing");},50);});
+
 el("clear-unused").addEventListener("click",async()=>{
-  if(!confirm("Permanently delete photos not attached to the current draft from this browser?"))return;
-  try{alert(`Removed ${await clearUnusedPhotos()} unused photo(s).`);}
+  if(!confirm("Permanently delete photos not attached to the current draft from this browser? Export older drafts first and close other editor tabs."))return;
+  try{alert(`Removed ${await clearUnusedPhotos()} unused photo(s) from this browser.`);}
   catch(error){alert(`Could not clear unused photos: ${error.message}`);}
 });
+el("new-draft").addEventListener("click",()=>{if(!confirm("Start a new draft? Export the current draft first if you need to keep it."))return;photoUrls.forEach(URL.revokeObjectURL);photoUrls.clear();draft=initial();restoreFailed=false;refresh();});
 
-// ── New draft ──
-el("new-draft").addEventListener("click",()=>{
-  if(!confirm("Start a new draft? Export the current draft first if you need to keep it."))return;
-  photoUrls.forEach(URL.revokeObjectURL);photoUrls.clear();draft=initial();restoreFailed=false;refresh();
-});
-
-// ── Downloads ──
+// ── Export ──
 function download(blob,name){
   const url=URL.createObjectURL(blob),link=document.createElement("a");
   link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
-
 el("export-text").addEventListener("click",()=>{
-  if(draft.sources.some(Boolean)&&!confirm("Text-only export does not include photos. Continue?"))return;
+  if(draft.sources.some(Boolean)&&!confirm("Text-only export does not include photos. Use Export with photos to transfer them. Continue?"))return;
   const exported={...draft,sources:draft.sources.filter(p=>p.trim())};
-  // Convert dates back to dd/mm/yyyy for filer compatibility
-  if(exported.details.date) exported.details.date=formatDate(exported.details.date)||exported.details.date;
-  if(exported.details.completion_date) exported.details.completion_date=formatDate(exported.details.completion_date)||exported.details.completion_date;
   download(new Blob([JSON.stringify(exported,null,2)],{type:"text/plain;charset=utf-8"}),"SIR draft.txt");
 });
-
-// ── ZIP builder ──
 const crcTable=Array.from({length:256},(_,i)=>{let c=i;for(let j=0;j<8;j++)c=c&1?0xedb88320^(c>>>1):c>>>1;return c>>>0;});
 function crc32(bytes){let crc=0xffffffff;for(const byte of bytes)crc=crcTable[(crc^byte)&255]^(crc>>>8);return (crc^0xffffffff)>>>0;}
 function zipHeader(size,values){const bytes=new Uint8Array(size),view=new DataView(bytes.buffer);for(const [offset,value,width] of values)width===2?view.setUint16(offset,value,true):view.setUint32(offset,value,true);return bytes;}
@@ -825,15 +765,10 @@ function makeZip(entries){
   const end=zipHeader(22,[[0,0x06054b50,4],[8,entries.length,2],[10,entries.length,2],[12,centralSize,4],[16,offset,4]]);
   return new Blob([...parts,...central,end],{type:"application/zip"});
 }
-
 el("export").addEventListener("click",async()=>{
   const button=el("export");button.disabled=true;
   try{
-    const exported=JSON.parse(JSON.stringify(draft));
-    exported.sources=exported.sources.filter(p=>p.trim());
-    // Convert dates for filer
-    if(exported.details.date) exported.details.date=formatDate(exported.details.date)||exported.details.date;
-    if(exported.details.completion_date) exported.details.completion_date=formatDate(exported.details.completion_date)||exported.details.completion_date;
+    const exported=JSON.parse(JSON.stringify(draft));exported.sources=exported.sources.filter(p=>p.trim());
     if(!valid(exported) || new Set(exported.sources).size!==exported.sources.length)throw new Error("Check the draft and remove duplicate photo paths.");
     if(exported.sources.length>500)throw new Error("A bundle can contain at most 500 photos.");
     const references=[exported.general,...exported.observations.flatMap(o=>o.photos)];
@@ -854,21 +789,18 @@ el("export").addEventListener("click",async()=>{
     entries.unshift(["draft.txt",text]);
     const link=el("download-bundle"),previous=link.getAttribute("href");
     link.href=URL.createObjectURL(makeZip(entries));if(previous)URL.revokeObjectURL(previous);
-    el("download-ready").hidden=false;el("download-ready").scrollIntoView({block:"nearest"});
+    el("download-ready").hidden=false;
   }catch(error){alert(`Could not export the bundle: ${error.message}`);}
   finally{button.disabled=false;}
 });
+el("nav-export").addEventListener("click",()=>el("export").click());
+el("dismiss-download").addEventListener("click",()=>{el("download-ready").hidden=true;});
 
 // ── Import ──
 el("import").addEventListener("change",async event=>{
   const input=event.target,file=input.files[0];if(!file)return;
   try{
     const incoming=JSON.parse(await file.text());
-    // Convert old dd/mm/yyyy dates to ISO for date inputs
-    if(incoming.details){
-      if(incoming.details.date) incoming.details.date=parseOldDate(incoming.details.date);
-      if(incoming.details.completion_date) incoming.details.completion_date=parseOldDate(incoming.details.completion_date);
-    }
     if(!valid(incoming))throw new Error("This is not a supported SIR filer draft.");
     if(!confirm("Replace the current draft? Export it first if you need to keep it."))return;
     photoUrls.forEach(URL.revokeObjectURL);photoUrls.clear();draft=incoming;restoreFailed=false;refresh();await restorePhotos();
@@ -876,30 +808,19 @@ el("import").addEventListener("change",async event=>{
   finally{input.value="";}
 });
 
-// ── Hide the bottom bar while the keyboard is up ──
-const typingField=node=>node?.matches?.('input[type=text],input[type=date],input[type=time],textarea');
-document.addEventListener("focusin",event=>{if(typingField(event.target))document.body.classList.add("typing");});
-document.addEventListener("focusout",()=>{setTimeout(()=>{if(!typingField(document.activeElement))document.body.classList.remove("typing");},50);});
-el("nav-export").addEventListener("click",()=>el("export").click());
-el("dismiss-download").addEventListener("click",()=>{el("download-ready").hidden=true;});
-
-// ── Init ──
+// ── Start ──
+loadChoices();
 renderFields();
 try {
   const stored=localStorage.getItem(STORAGE);
-  if(stored){
-    const restored=JSON.parse(stored);
-    // Convert old dates
-    if(restored.details){
-      if(restored.details.date) restored.details.date=parseOldDate(restored.details.date);
-      if(restored.details.completion_date) restored.details.completion_date=parseOldDate(restored.details.completion_date);
-    }
-    if(!valid(restored,true))throw new Error("Invalid stored draft");
-    draft=restored;
-  }
+  if(stored){const restored=JSON.parse(stored);
+    const iso=v=>{const m=typeof v==="string"&&v.match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?`${m[3]}/${m[2]}/${m[1]}`:v;};
+    if(restored?.details){restored.details.date=iso(restored.details.date);restored.details.completion_date=iso(restored.details.completion_date);}
+    if(!valid(restored,true))throw new Error("Invalid stored draft");draft=restored;}
 }catch(error){restoreFailed=true;alert(`Could not restore the browser draft: ${error.message}. Import an exported draft if available.`);}
 refresh();
 restorePhotos();
 </script>
 </body>
+
 </html>
