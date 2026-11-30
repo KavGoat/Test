@@ -346,6 +346,9 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
 .obs-pull.ready .pull-plus{border-color:#fff;transform:scale(1.15) rotate(90deg)}
 .obs-hint{display:none}
 @media(max-width:760px){.obs-hint{display:block;text-align:center;font-size:12px;color:#5d716c;margin:8px 0 0}}
+.obs-new{animation:obs-in .5s cubic-bezier(.2,.8,.2,1)}
+@keyframes obs-in{from{opacity:0;transform:translateX(24px) scale(.97)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.obs-new{animation:none}}
 </style>
 </head>
 <body>
@@ -839,7 +842,7 @@ function renderObservations(){
   </article>`).join("") || '<div class="card empty">Add an observation to start writing.</div>';
   syncFields();
   obsIndex=Math.min(Math.max(0,obsIndex),Math.max(0,draft.observations.length-1));
-  goToObs(obsIndex,false);
+  if(!skipObsJump)goToObs(obsIndex,false);
 }
 
 // ── Swipe between observation cards (phone) ──
@@ -859,13 +862,41 @@ function goToObs(i,smooth){
   updateObsNav();
 }
 let obsScrollTimer,obsLockUntil=0;
-function addObservation(){
+let skipObsJump=false;
+function animateTrackTo(target,duration=420){
+  return new Promise(resolve=>{
+    obsTrack.style.scrollSnapType="none";
+    const from=obsTrack.scrollLeft,start=performance.now();
+    const step=now=>{
+      const t=Math.min(1,(now-start)/duration),e=1-Math.pow(1-t,3);
+      obsTrack.scrollLeft=from+(target-from)*e;
+      if(t<1)requestAnimationFrame(step);else{obsTrack.scrollLeft=target;obsTrack.style.scrollSnapType="";resolve();}
+    };
+    requestAnimationFrame(step);
+  });
+}
+function scrollPageToObservation(card){
+  const anchor=carousel()?document.querySelector(".obs-nav"):card;
+  anchor.style.scrollMarginTop=`${(document.querySelector(".section-nav")?.offsetHeight||0)+8}px`;
+  anchor.scrollIntoView({behavior:"smooth",block:"start",inline:"nearest"});
+}
+function addObservation(fromPull){
+  const previousLeft=obsTrack.scrollLeft;
   draft.observations.push(blankObservation());
-  const last=draft.observations.length-1;obsIndex=last;
-  renderObservations();update();
-  // Jump after the spring-back and any touch momentum has finished, then confirm
-  obsLockUntil=Date.now()+900;
-  [0,250,550].forEach(t=>setTimeout(()=>{obsIndex=last;goToObs(last,false);},t));
+  const last=draft.observations.length-1;
+  skipObsJump=true;renderObservations();skipObsJump=false;
+  obsTrack.scrollLeft=previousLeft;
+  const card=obsTrack.querySelectorAll(".obs-card")[last];
+  card.classList.add("obs-new");card.addEventListener("animationend",()=>card.classList.remove("obs-new"),{once:true});
+  obsIndex=last;updateObsNav();update();
+  obsLockUntil=Date.now()+1400;
+  scrollPageToObservation(card);
+  if(!carousel())return;
+  // Wait for the pull spring-back to settle, then slide across to the new card
+  setTimeout(async()=>{
+    await animateTrackTo(card.offsetLeft-obsTrack.offsetLeft);
+    setTimeout(()=>{if(Math.abs(obsTrack.scrollLeft-(card.offsetLeft-obsTrack.offsetLeft))>4)goToObs(last,false);obsIndex=last;updateObsNav();},150);
+  },fromPull?230:0);
 }
 obsTrack.addEventListener("scroll",()=>{
   if(!carousel())return;
@@ -897,7 +928,7 @@ obsTrack.addEventListener("touchmove",e=>{
 function endPull(){
   if(!pull)return;const add=pull.active&&pull.ready;pull=null;
   obsTrack.style.transition="transform .2s ease";setPull(0);
-  if(add)addObservation();
+  if(add)addObservation(true);
 }
 obsTrack.addEventListener("touchend",endPull);obsTrack.addEventListener("touchcancel",endPull);
 el("obs-prev").addEventListener("click",()=>goToObs(obsIndex-1,true));
