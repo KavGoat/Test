@@ -316,6 +316,20 @@ details.card summary{cursor:pointer;font-weight:700;color:#174e49;min-height:var
 .time-pair select{width:100%;min-width:0}
 input[type=date]{-webkit-appearance:none;appearance:none;width:100%;min-width:0;min-height:var(--tap);display:block;text-align:left;background:#fff}
 input[type=date]::-webkit-date-and-time-value{text-align:left}
+.add-tile{display:flex;align-items:center;gap:12px;width:100%;margin:12px 0 0;padding:14px;border:2px dashed #9cc7bf;border-radius:14px;background:#f4faf8;color:#174e49;text-align:left;min-height:64px}
+.add-tile strong{display:block;font-size:15px}
+.add-tile small{display:block;font-size:12px;color:#5d716c;font-weight:500;margin-top:2px}
+.add-tile:active{background:#e2f2ee}
+.add-plus{flex:0 0 36px;height:36px;border-radius:50%;background:var(--teal);color:#fff;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700}
+.subcard+.add-tile,.add-tile+.subcard{margin-top:12px}
+.quick-photos.in-box{margin:8px 0 12px}
+.obs-wrap{position:relative;overflow:hidden}
+.obs-pull{position:absolute;top:0;bottom:0;right:0;width:0;opacity:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;overflow:hidden;border-radius:14px;background:#e2f2ee;color:#174e49;font-size:12px;font-weight:700;text-align:center;pointer-events:none;white-space:pre-line;line-height:1.2}
+.obs-pull .pull-plus{width:34px;height:34px;border-radius:50%;border:2px solid var(--teal);display:flex;align-items:center;justify-content:center;font-size:22px;transition:transform .15s}
+.obs-pull.ready{background:var(--teal);color:#fff}
+.obs-pull.ready .pull-plus{border-color:#fff;transform:scale(1.15) rotate(90deg)}
+.obs-hint{display:none}
+@media(max-width:760px){.obs-hint{display:block;text-align:center;font-size:12px;color:#5d716c;margin:8px 0 0}}
 </style>
 </head>
 <body>
@@ -422,7 +436,9 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
       <div><div class="obs-pos" id="obs-pos" aria-live="polite"></div><div class="obs-dots" id="obs-dots"></div></div>
       <button id="obs-next" type="button" aria-label="Next observation">›</button>
     </div>
-    <div id="observation-list" class="obs-track"></div>
+    <div class="obs-wrap"><div id="observation-list" class="obs-track"></div><div id="obs-pull" class="obs-pull" aria-hidden="true"><span class="pull-plus">+</span><span id="obs-pull-text">Keep
+pulling</span></div></div>
+    <p class="obs-hint" id="obs-hint">Swipe left past the last observation, hold, and let go to add a new one.</p>
   </section>
 
   <section class="section" id="recommendation">
@@ -559,7 +575,7 @@ async function addPhotos(files,observationIndex){
         throw new Error("The draft or observation changed while the photo was saving. Please add the photo again.");
       draft.sources.push(source);showPhoto(source,file);added.push(source);
       if(!draft.general.source)draft.general.source=source;
-      if(observation){observation.has_photos=true;observation.photos.push({source,caption:""});}
+      if(observation){observation.has_photos=true;const empty=observation.photos.find(p=>!p.source);if(empty)empty.source=source;else observation.photos.push({source,caption:""});}
       refresh();
     }finally{pendingPhotoKeys.delete(source);}
   }
@@ -800,13 +816,10 @@ document.addEventListener("keydown",e=>{
 // ── Observations ──
 function renderObservations(){
   el("observation-list").innerHTML=draft.observations.map((o,i)=>`<article class="card obs-card">
-    <div class="obs-top"><span class="obs-title">Observation ${i+1}</span><button type="button" class="small" data-quick-action="${i}">+ Action</button><button type="button" class="small danger" data-remove-observation="${i}">Remove</button></div>
+    <div class="obs-top"><span class="obs-title">Observation ${i+1}</span><button type="button" class="small danger" data-remove-observation="${i}">Remove</button></div>
     <div class="field"><label for="obs-${i}">What did you observe?</label><textarea id="obs-${i}" data-bind="observations.${i}.description" placeholder="Describe the finding..."></textarea></div>
-    <div class="quick-photos"><label class="file-button small">📷 Take photo<input type="file" accept="image/*" capture="environment" data-observation-camera="${i}" aria-label="Take photo for observation ${i+1}"></label><label class="file-button small">+ Photo library<input type="file" accept="image/*" multiple data-observation-library="${i}" aria-label="Choose photos for observation ${i+1}"></label></div>
-    <label class="toggle"><input type="checkbox" data-toggle-action="${i}" ${o.has_actions?"checked":""}> Add actions</label>
-    ${o.has_actions?`<div class="subcard"><div class="subhead"><strong>Actions to close out</strong><button type="button" class="small" data-add-action="${i}">+ Action</button></div><div class="stack">${o.actions.map((a,j)=>`<div class="grid"><div class="field span2"><label for="action-${i}-${j}">Action ${j+1}</label><div class="input-line"><textarea id="action-${i}-${j}" class="compact" rows="2" data-bind="observations.${i}.actions.${j}.text" placeholder="What needs to happen?"></textarea><button type="button" class="small danger" data-remove-action="${i},${j}">Remove</button></div></div><div class="field span2"><label for="method-${i}-${j}">Close-out method</label>${choiceSelect("closeout_method",`observations.${i}.actions.${j}.method`,"close-out method")}<input id="method-${i}-${j}" type="text" data-bind="observations.${i}.actions.${j}.method" placeholder="e.g. Provide photos"><button type="button" class="small" data-save-choice="closeout_method" data-choice-path="observations.${i}.actions.${j}.method">Save choice</button></div></div>`).join("") || '<div class="empty">Add an action or uncheck Add actions.</div>'}</div></div>`:""}
-    <label class="toggle"><input type="checkbox" data-toggle-photo="${i}" ${o.has_photos?"checked":""}> Reference photos</label>
-    ${o.has_photos?`<div class="subcard"><div class="subhead"><strong>Referenced photos</strong><button type="button" class="small" data-add-photo="${i}">+ Reference</button></div><div class="stack">${o.photos.map((p,j)=>`<div class="grid"><div class="field span2"><div class="subhead"><span class="label">Photo reference ${j+1}</span><button type="button" class="small danger" data-remove-photo="${i},${j}">Remove</button></div><div class="picker" data-picker="observations.${i}.photos.${j}.source"></div></div><div class="field span2"><label for="caption-${i}-${j}">Caption</label><input id="caption-${i}-${j}" type="text" data-bind="observations.${i}.photos.${j}.caption" placeholder="Describe the photo"></div></div>`).join("") || '<div class="empty">Add a reference or uncheck Reference photos.</div>'}</div></div>`:""}
+    ${o.has_actions?`<div class="subcard"><div class="subhead"><strong>Actions to close out</strong><button type="button" class="small" data-add-action="${i}">+ Action</button></div><div class="stack">${o.actions.map((a,j)=>`<div class="grid"><div class="field span2"><label for="action-${i}-${j}">Action ${j+1}</label><div class="input-line"><textarea id="action-${i}-${j}" class="compact" rows="2" data-bind="observations.${i}.actions.${j}.text" placeholder="What needs to happen?"></textarea><button type="button" class="small danger" data-remove-action="${i},${j}">Remove</button></div></div><div class="field span2"><label for="method-${i}-${j}">Close-out method</label>${choiceSelect("closeout_method",`observations.${i}.actions.${j}.method`,"close-out method")}<input id="method-${i}-${j}" type="text" data-bind="observations.${i}.actions.${j}.method" placeholder="e.g. Provide photos"><button type="button" class="small" data-save-choice="closeout_method" data-choice-path="observations.${i}.actions.${j}.method">Save choice</button></div></div>`).join("") || ''}</div></div>`:`<button type="button" class="add-tile" data-quick-action="${i}"><span class="add-plus">+</span><span><strong>Add actions</strong><small>Tap to add an action to close out</small></span></button>`}
+    ${o.has_photos?`<div class="subcard"><div class="subhead"><strong>Referenced photos</strong><button type="button" class="small" data-add-photo="${i}">+ Reference</button></div><div class="quick-photos in-box"><label class="file-button small">📷 Take photo<input type="file" accept="image/*" capture="environment" data-observation-camera="${i}" aria-label="Take photo for observation ${i+1}"></label><label class="file-button small">+ Photo library<input type="file" accept="image/*" multiple data-observation-library="${i}" aria-label="Choose photos for observation ${i+1}"></label></div><div class="stack">${o.photos.map((p,j)=>`<div class="grid"><div class="field span2"><div class="subhead"><span class="label">Photo reference ${j+1}</span><button type="button" class="small danger" data-remove-photo="${i},${j}">Remove</button></div><div class="picker" data-picker="observations.${i}.photos.${j}.source"></div></div><div class="field span2"><label for="caption-${i}-${j}">Caption</label><input id="caption-${i}-${j}" type="text" data-bind="observations.${i}.photos.${j}.caption" placeholder="Describe the photo"></div></div>`).join("") || ''}</div></div>`:`<button type="button" class="add-tile" data-quick-photo="${i}"><span class="add-plus">+</span><span><strong>Add photos</strong><small>Tap to take, choose or reference photos</small></span></button>`}
   </article>`).join("") || '<div class="card empty">Add an observation to start writing.</div>';
   syncFields();
   obsIndex=Math.min(Math.max(0,obsIndex),Math.max(0,draft.observations.length-1));
@@ -835,6 +848,34 @@ obsTrack.addEventListener("scroll",()=>{
   clearTimeout(obsScrollTimer);
   obsScrollTimer=setTimeout(()=>{const w=obsTrack.clientWidth+12;const i=Math.round(obsTrack.scrollLeft/w);if(i!==obsIndex){obsIndex=i;updateObsNav();}},60);
 },{passive:true});
+// Pull past the last card, then release, to add an observation
+const PULL_AT=90;let pull=null;
+const atLastCard=()=>obsIndex>=draft.observations.length-1&&obsTrack.scrollLeft+obsTrack.clientWidth>=obsTrack.scrollWidth-4;
+function setPull(dx){
+  const d=Math.max(0,dx),eased=d<PULL_AT?d*0.6:PULL_AT*0.6+(d-PULL_AT)*0.25,ready=d>=PULL_AT;
+  obsTrack.style.transform=d?`translateX(${-eased}px)`:"";
+  const box=el("obs-pull");box.style.opacity=d?Math.min(1,d/40):0;box.style.width=`${Math.max(0,eased-6)}px`;
+  box.classList.toggle("ready",ready);el("obs-pull-text").textContent=ready?"Let go\nto add":"Keep\npulling";
+  if(ready&&pull&&!pull.buzzed){pull.buzzed=true;navigator.vibrate?.(15);}
+  if(!ready&&pull)pull.buzzed=false;
+  return ready;
+}
+obsTrack.addEventListener("touchstart",e=>{
+  if(!carousel()||e.touches.length!==1||!atLastCard()){pull=null;return;}
+  pull={x:e.touches[0].clientX,y:e.touches[0].clientY,active:false,ready:false};
+},{passive:true});
+obsTrack.addEventListener("touchmove",e=>{
+  if(!pull)return;
+  const dx=pull.x-e.touches[0].clientX,dy=Math.abs(e.touches[0].clientY-pull.y);
+  if(!pull.active){if(dy>12&&dy>Math.abs(dx)){pull=null;return;}if(dx>8&&atLastCard()){pull.active=true;obsTrack.style.transition="none";}else return;}
+  pull.ready=setPull(dx);
+},{passive:true});
+function endPull(){
+  if(!pull)return;const add=pull.active&&pull.ready;pull=null;
+  obsTrack.style.transition="transform .2s ease";setPull(0);
+  if(add){draft.observations.push(blankObservation());obsIndex=draft.observations.length-1;renderObservations();update();goToObs(obsIndex,true);}
+}
+obsTrack.addEventListener("touchend",endPull);obsTrack.addEventListener("touchcancel",endPull);
 el("obs-prev").addEventListener("click",()=>goToObs(obsIndex-1,true));
 el("obs-next").addEventListener("click",()=>goToObs(obsIndex+1,true));
 
@@ -972,10 +1013,11 @@ document.addEventListener("click",event=>{
   if(b.id==="add-observation"){draft.observations.push(blankObservation());obsIndex=draft.observations.length-1;renderObservations();update();goToObs(obsIndex,true);}
   if(b.dataset.quickAction!==undefined){const o=draft.observations[b.dataset.quickAction];o.has_actions=true;o.actions.push({text:"",method:""});renderObservations();update();el(`action-${b.dataset.quickAction}-${o.actions.length-1}`)?.focus();}
   if(b.dataset.removeObservation!==undefined){draft.observations.splice(Number(b.dataset.removeObservation),1);renderObservations();update();}
+  if(b.dataset.quickPhoto!==undefined){const o=draft.observations[b.dataset.quickPhoto];o.has_photos=true;if(!o.photos.length)o.photos.push({source:"",caption:""});renderObservations();update();}
   if(b.dataset.addAction!==undefined){draft.observations[b.dataset.addAction].actions.push({text:"",method:""});renderObservations();update();}
-  if(b.dataset.removeAction!==undefined){const [i,j]=pair(b.dataset.removeAction);draft.observations[i].actions.splice(j,1);renderObservations();update();}
+  if(b.dataset.removeAction!==undefined){const [i,j]=pair(b.dataset.removeAction);draft.observations[i].actions.splice(j,1);if(!draft.observations[i].actions.length)draft.observations[i].has_actions=false;renderObservations();update();}
   if(b.dataset.addPhoto!==undefined){draft.observations[b.dataset.addPhoto].photos.push({source:"",caption:""});renderObservations();update();}
-  if(b.dataset.removePhoto!==undefined){const [i,j]=pair(b.dataset.removePhoto);draft.observations[i].photos.splice(j,1);renderObservations();update();}
+  if(b.dataset.removePhoto!==undefined){const [i,j]=pair(b.dataset.removePhoto);draft.observations[i].photos.splice(j,1);if(!draft.observations[i].photos.length)draft.observations[i].has_photos=false;renderObservations();update();}
 });
 
 // ── Views ──
