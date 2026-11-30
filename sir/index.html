@@ -310,6 +310,12 @@ details.card summary{cursor:pointer;font-weight:700;color:#174e49;min-height:var
 }
 
 [hidden]{display:none!important}
+.time-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.time-pair label{display:flex;flex-direction:column;gap:4px;font-weight:600;min-width:0}
+.time-pair small{font-size:12px;color:#5d716c}
+.time-pair select{width:100%;min-width:0}
+input[type=date]{-webkit-appearance:none;appearance:none;width:100%;min-width:0;min-height:var(--tap);display:block;text-align:left;background:#fff}
+input[type=date]::-webkit-date-and-time-value{text-align:left}
 </style>
 </head>
 <body>
@@ -470,7 +476,7 @@ const STORAGE = "sir-draft-studio-v1";
 const CHOICE_STORAGE = "sir-draft-studio-choices-v1";
 const INITIAL_CHOICES = {representative:["Kate","Kate Griffiths"],progress:[],closeout_method:["Provide photos","Contractor to provide confirmation"]};
 const FIXED_CHOICES = {
-  time:Array.from({length:96},(_,i)=>{const hour=Math.floor(i/4),minute=(i%4)*15;return `${hour%12||12}:${String(minute).padStart(2,"0")}${hour<12?"am":"pm"}`;}),
+  time:Array.from({length:69},(_,i)=>{i+=20;const hour=Math.floor(i/4),minute=(i%4)*15;return `${hour%12||12}:${String(minute).padStart(2,"0")}${hour<12?"am":"pm"}`;}),
   weather:["Sunny","Cloudy","Overcast","Rainy","Windy","Showers","Sunny and cloudy"],
   safety_board:["Viewed and updated recently","Up to date","Outdated"]
 };
@@ -479,7 +485,7 @@ const detailKeys = ["title","date","arrival","departure","representative","emplo
 const textKeys = ["progress","safety_issues"];
 const blankObservation = () => ({description:"",has_actions:false,has_photos:false,actions:[],photos:[]});
 const today = () => { const d=new Date(); return `${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}/${d.getFullYear()}`; };
-const initial = () => ({version:1,project:"",details:{title:"",date:today(),arrival:"",departure:"",representative:"",employees:"",weather:"",safety_board:"",scope:"",completed_by:"Kavindith Pulahinge",owner:"",completion_date:today()},text:{progress:"",safety_issues:"General trip hazards noted as expected. Site generally tidy."},recommendation:OPEN,sources:[],general:{source:"",caption:"General view"},observations:[blankObservation()]});
+const initial = () => ({version:1,project:"",details:{title:"",date:today(),arrival:"",departure:"",representative:"",employees:"",weather:"",safety_board:"",scope:"",completed_by:"Kavindith Pulahinge",owner:"KP",completion_date:today()},text:{progress:"",safety_issues:"General trip hazards noted as expected. Site generally tidy."},recommendation:OPEN,sources:[],general:{source:"",caption:"General view"},observations:[blankObservation()]});
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const el = id => document.getElementById(id);
 let draft=initial(), photoUrls=new Map(), restoreFailed=false, saveAlerted=false;
@@ -632,7 +638,7 @@ function renderChoiceOptions(){
 const fields=[
   ["details.title","Inspection type / folder title","e.g. Lift pit base pre-pour","span2"],
   ["details.date","Inspection date","dd/mm/yyyy",""],["details.representative","Site representative","",""],
-  ["details.arrival","Arrival time","e.g. 8:45am",""],["details.departure","Departure time","e.g. 9:30am",""],
+  ["details.times","Arrival and departure","",""],
   ["details.employees","Employees on site","e.g. 10+",""],["details.weather","Weather / conditions","e.g. Sunny",""],
   ["text.progress","Progress and site activities","","span2","textarea"],
   ["details.safety_board","Health and safety board","e.g. Viewed and updated recently",""],
@@ -642,9 +648,16 @@ const fields=[
   ["details.completion_date","Issued / completed date","dd/mm/yyyy",""],
   ["project","Project Construction Services folder","Full path from filer profile","span2"]
 ];
+const DROPDOWNS={"details.arrival":"time","details.departure":"time","details.weather":"weather"};
+const fixedSelect=(path,label)=>`<select id="f-${esc(path)}" data-bind="${esc(path)}" data-fixed="${DROPDOWNS[path]}" aria-label="${esc(label)}"><option value="">${esc(label)}</option>${FIXED_CHOICES[DROPDOWNS[path]].map(v=>`<option>${esc(v)}</option>`).join("")}</select>`;
+const toIso=v=>{const m=String(v||"").match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);return m?`${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`:"";};
+const fromIso=v=>{const m=String(v||"").match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?`${m[3]}/${m[2]}/${m[1]}`:"";};
 function renderFields(){
-  const categories={"details.representative":"representative","details.arrival":"time","details.departure":"time","details.weather":"weather","details.safety_board":"safety_board"};
+  const categories={"details.representative":"representative","details.safety_board":"safety_board"};
   el("details-fields").innerHTML=fields.map(([path,label,placeholder,cls,type])=>{
+    if(path==="details.times")return `<div class="field ${cls}"><span class="label">${esc(label)}</span><div class="time-pair"><label><small>Arrival</small>${fixedSelect("details.arrival","Arrival")}</label><label><small>Departure</small>${fixedSelect("details.departure","Departure")}</label></div></div>`;
+    if(DROPDOWNS[path])return `<div class="field ${cls}"><label for="f-${esc(path)}">${esc(label)}</label>${fixedSelect(path,"Choose "+label.toLowerCase())}</div>`;
+    if(/date$/.test(path))return `<div class="field ${cls}"><label for="f-${esc(path)}">${esc(label)}</label><input id="f-${esc(path)}" type="date" data-date-bind="${esc(path)}"></div>`;
     const picker=categories[path]?choiceSelect(categories[path],path,label):path==="text.progress"?'<select data-choice-list="progress" aria-label="Insert saved progress text"></select>':"";
     const input=type==="textarea"?`<textarea id="f-${esc(path)}" data-bind="${esc(path)}" placeholder="${esc(placeholder)}"></textarea>`:`<input id="f-${esc(path)}" type="text" data-bind="${esc(path)}" placeholder="${esc(placeholder)}"${/date$/.test(path)?' inputmode="numeric"':""}>`;
     const category=path==="details.representative"?"representative":path==="text.progress"?"progress":"";
@@ -652,7 +665,8 @@ function renderFields(){
     return `<div class="field ${cls}"><label for="f-${esc(path)}">${esc(label)}</label>${picker}${input}${button}</div>`;
   }).join("");
 }
-function syncFields(){document.querySelectorAll("[data-bind]").forEach(node=>{node.value=getValue(node.dataset.bind) ?? "";});renderPickers();renderChoiceOptions();}
+function syncFields(){document.querySelectorAll("[data-bind]").forEach(node=>{const v=getValue(node.dataset.bind) ?? "";if(node.tagName==="SELECT"&&v&&!Array.from(node.options).some(o=>o.value===v))node.add(new Option(v,v));node.value=v;});
+  document.querySelectorAll("[data-date-bind]").forEach(node=>{node.value=toIso(getValue(node.dataset.dateBind));});renderPickers();renderChoiceOptions();}
 
 // ── Photos: gallery, choices, viewer ──
 function usesOf(path){
@@ -899,6 +913,7 @@ document.addEventListener("change",async event=>{
       update();
     }
   }
+  if(node.dataset.dateBind){setValue(node.dataset.dateBind,fromIso(node.value));update();}
   if(node.id==="choice-category")renderChoiceOptions();
   if(node.dataset.bind){setValue(node.dataset.bind,node.value);update();}
   if(node.dataset.toggleAction!==undefined){const o=draft.observations[node.dataset.toggleAction];o.has_actions=node.checked;if(o.has_actions&&!o.actions.length)o.actions.push({text:"",method:""});renderObservations();update();}
@@ -1100,7 +1115,8 @@ try {
   const stored=localStorage.getItem(STORAGE);
   if(stored){const restored=JSON.parse(stored);
     const iso=v=>{const m=typeof v==="string"&&v.match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?`${m[3]}/${m[2]}/${m[1]}`:v;};
-    if(restored?.details){restored.details.date=iso(restored.details.date);restored.details.completion_date=iso(restored.details.completion_date);}
+    if(restored?.details){restored.details.date=iso(restored.details.date);restored.details.completion_date=iso(restored.details.completion_date);
+      if(!restored.details.completed_by)restored.details.completed_by="Kavindith Pulahinge";if(!restored.details.owner)restored.details.owner="KP";}
     if(!valid(restored,true))throw new Error("Invalid stored draft");draft=restored;}
 }catch(error){restoreFailed=true;alert(`Could not restore the browser draft: ${error.message}. Import an exported draft if available.`);}
 refresh();
