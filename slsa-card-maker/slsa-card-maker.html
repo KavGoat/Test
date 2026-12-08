@@ -43,7 +43,11 @@
   .file:hover { background: #0a2419; }
   .file input { display: none; }
   .row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
-  .row label { margin: 0; white-space: nowrap; }
+  .row label { margin: 0; white-space: nowrap; width: 92px; flex: none; }
+  .row output { width: 42px; flex: none; text-align: right; font-size: 12px; font-weight: 600;
+    color: var(--gold); font-variant-numeric: tabular-nums; }
+  .row .end { color: var(--gold-dim); font-size: 10px; flex: none; }
+  .btn-row { display: flex; justify-content: flex-end; margin-top: 10px; }
   input[type=range] { flex: 1; accent-color: var(--gold); }
   .hint { font-size: 12px; color: var(--muted); margin: 8px 0 0; line-height: 1.45; }
   button { font: 600 14px "Montserrat", sans-serif; border-radius: 10px; cursor: pointer; padding: 12px 14px; }
@@ -76,9 +80,11 @@
       <fieldset>
         <legend>Photo</legend>
         <label class="file"><input type="file" id="photo" accept="image/*">⬆ Choose photo</label>
-        <div class="row"><label for="zoom">Zoom</label><input type="range" id="zoom" min="1" max="4" step="0.01" value="1">
-          <button type="button" class="btn-ghost btn-small" id="resetPhoto">Reset</button></div>
-        <p class="hint">Drag the photo in the preview to reposition it. Scroll or use the slider to zoom.</p>
+        <div class="row"><label for="zoom">Zoom</label><input type="range" id="zoom" min="1" max="4" step="0.01" value="1"><output id="zoomOut">100%</output></div>
+        <div class="row"><label for="moveX">Left / Right</label><span class="end">◀</span><input type="range" id="moveX" min="-100" max="100" step="1" value="0"><span class="end">▶</span><output id="moveXOut">0</output></div>
+        <div class="row"><label for="moveY">Up / Down</label><span class="end">▲</span><input type="range" id="moveY" min="-100" max="100" step="1" value="0"><span class="end">▼</span><output id="moveYOut">0</output></div>
+        <p class="hint">You can also drag the photo in the preview, and scroll over it to zoom. If a slider doesn't move the photo, zoom in a little first: the photo already fills the frame in that direction.</p>
+        <div class="btn-row"><button type="button" class="btn-ghost btn-small" id="resetPhoto">Reset photo</button></div>
       </fieldset>
       <fieldset>
         <legend>Person</legend>
@@ -91,6 +97,16 @@
         <label for="food">Favourite food</label><input type="text" id="food" placeholder="Kottu">
         <label for="song">Favourite song</label><input type="text" id="song" placeholder="Diasge Nangila">
         <label for="cant">Can't live without</label><input type="text" id="cant" placeholder="Netflix">
+      </fieldset>
+      <fieldset>
+        <legend>Sizes</legend>
+        <div class="row"><label for="szLogo">Logo</label><input type="range" class="size" id="szLogo" min="60" max="140" value="100"><output id="szLogoOut">100%</output></div>
+        <div class="row"><label for="szName">Name</label><input type="range" class="size" id="szName" min="60" max="140" value="100"><output id="szNameOut">100%</output></div>
+        <div class="row"><label for="szPos">Position</label><input type="range" class="size" id="szPos" min="60" max="140" value="100"><output id="szPosOut">100%</output></div>
+        <div class="row"><label for="szLabel">Category</label><input type="range" class="size" id="szLabel" min="60" max="140" value="100"><output id="szLabelOut">100%</output></div>
+        <div class="row"><label for="szValue">Category text</label><input type="range" class="size" id="szValue" min="60" max="140" value="100"><output id="szValueOut">100%</output></div>
+        <p class="hint">"Category" is the small gold heading (e.g. FAVOURITE FOOD); "Category text" is your answer under it. Text that would overflow still shrinks to fit. Sizes are remembered for the next card.</p>
+        <div class="btn-row"><button type="button" class="btn-ghost btn-small" id="resetSizes">Reset sizes</button></div>
       </fieldset>
       <div class="actions">
         <button type="button" class="btn-gold" id="dlPng">Download PNG</button>
@@ -116,13 +132,13 @@ const ASSETS = {
 const SCALE = 2;
 const W = 1080, H = 1350;
 const L = {
-  logo:   { cy: 118, h: 178 },
-  rule:   { y: 118, gap: 112, len: 330 },
+  logo:   { cy: 118, h: 178, minTop: 14, maxBottom: 272 },
+  rule:   { pad: 23, len: 330, margin: 50 },
   photo:  { x: 42, y: 296, w: 476, h: 692, r: 38, inset: 15 },
   boxes:  { x: 556, y: 296, w: 482, h: 152, gap: 28, r: 48 },
   icon:   { r: 43, dx: 76 },
   name:   { y: 1112, size: 74, maxW: 980 },
-  pos:    { y: 1164, h: 66, size: 25 },
+  pos:    { cy: 1197, h: 66, size: 25 },
 };
 const CATEGORIES = [
   { id: "study", label: "Studying",            icon: "book"  },
@@ -141,7 +157,10 @@ const GOLD_STOPS = [
 const canvas = document.getElementById("card");
 const ctx = canvas.getContext("2d");
 const $ = (id) => document.getElementById(id);
-const state = { photo: null, zoom: 1, ox: 0, oy: 0 };
+// px / py: photo offset as a fraction (-1..1) of how far it can move inside the frame
+const state = { photo: null, zoom: 1, px: 0, py: 0 };
+const SIZE_KEYS = ["Logo", "Name", "Pos", "Label", "Value"];
+const sz = (k) => parseFloat($("sz" + k).value) / 100;
 let bgImg, logoImg;
 
 function loadImage(src) {
@@ -287,15 +306,18 @@ function ornamentRule(x0, x1, y, fadeTowardStart) {
 }
 
 function drawHeader() {
-  const { cy, h } = L.logo;
+  const h = L.logo.h * sz("Logo");
   const w = h * logoImg.width / logoImg.height;
+  // grow downwards once the logo would reach the top edge, never into the content
+  const cy = Math.min(Math.max(L.logo.cy, L.logo.minTop + h / 2), L.logo.maxBottom - h / 2);
   ctx.save();
   shadow(22, "rgba(0,0,0,.6)", 4);
   ctx.drawImage(logoImg, W / 2 - w / 2, cy - h / 2, w, h);
   ctx.restore();
-  const { y, gap, len } = L.rule;
-  ornamentRule(W / 2 - gap - len, W / 2 - gap, y, true);
-  ornamentRule(W / 2 + gap, W / 2 + gap + len, y, false);
+  const gap = w / 2 + L.rule.pad;
+  const len = Math.min(L.rule.len, W / 2 - gap - L.rule.margin);
+  ornamentRule(W / 2 - gap - len, W / 2 - gap, cy, true);
+  ornamentRule(W / 2 + gap, W / 2 + gap + len, cy, false);
 }
 
 function goldFrame(x, y, w, h, r, lw) {
@@ -329,11 +351,10 @@ function photoGeometry() {
   const cover = Math.max(R.w / img.width, R.h / img.height);
   const s = cover * state.zoom;
   const dw = img.width * s, dh = img.height * s;
-  // keep the photo covering the frame whatever the offset
+  // the photo always covers the frame: offsets are limited to the overhang
   const maxX = (dw - R.w) / 2, maxY = (dh - R.h) / 2;
-  state.ox = Math.max(-maxX, Math.min(maxX, state.ox));
-  state.oy = Math.max(-maxY, Math.min(maxY, state.oy));
-  return { R, dx: R.x + (R.w - dw) / 2 + state.ox, dy: R.y + (R.h - dh) / 2 + state.oy, dw, dh };
+  return { R, dx: R.x + (R.w - dw) / 2 + state.px * maxX, dy: R.y + (R.h - dh) / 2 + state.py * maxY,
+           dw, dh, maxX, maxY };
 }
 
 function drawPhoto() {
@@ -385,12 +406,16 @@ function drawBoxes() {
     const tx = cx + I.r + 26, maxW = x + w - 30 - tx;
     const raw = $(cat.id).value.trim();
     const value = raw || $(cat.id).placeholder;
-    const labelSize = 15, labelGap = 12;
-    const fit = fitLines(value, 600, 32, 20, "Montserrat", maxW, 2);
+    const sl = sz("Label"), sv = sz("Value");
+    let labelSize = 15 * sl; const labelText = cat.label.toUpperCase();
+    while (labelSize > 9 && measureRich(labelText, 700, labelSize, "Montserrat", labelSize * 0.17) > maxW) labelSize -= 0.5;
+    const labelSp = labelSize * 0.17, labelGap = 12 * (sl + sv) / 2;
+    const fit = fitLines(value, 600, 32 * sv, Math.min(20, 32 * sv), "Montserrat", maxW, 2);
     const lineH = fit.size * 1.18;
     const blockH = labelSize + labelGap + fit.size * 0.74 + (fit.lines.length - 1) * lineH;
     let ty = cy - blockH / 2 + labelSize * 0.74;
-    drawRich(cat.label.toUpperCase(), tx, ty, 700, labelSize, "Montserrat", gold(tx, ty - 14, tx + 220, ty), "left", 2.6);
+    const lw = measureRich(labelText, 700, labelSize, "Montserrat", labelSp);
+    drawRich(labelText, tx, ty, 700, labelSize, "Montserrat", gold(tx, ty - labelSize, tx + lw, ty), "left", labelSp);
     ty += labelGap + fit.size * 0.74 + (labelSize - labelSize * 0.74);
     ctx.save();
     shadow(6, "rgba(0,0,0,.6)", 1);
@@ -404,9 +429,9 @@ function drawNameAndPosition() {
   // name
   const rawName = $("name").value.trim();
   const name = (rawName || $("name").placeholder).toUpperCase();
-  let size = L.name.size;
+  let size = L.name.size * sz("Name");
   const spacing = (s) => s * 0.06;
-  while (size > 36 && measureRich(name, 600, size, "Cinzel", spacing(size)) > L.name.maxW) size -= 1;
+  while (size > 28 && measureRich(name, 600, size, "Cinzel", spacing(size)) > L.name.maxW) size -= 1;
   ctx.save();
   ctx.globalAlpha = rawName ? 1 : 0.45;
   shadow(16, "rgba(0,0,0,.7)", 4);
@@ -418,10 +443,11 @@ function drawNameAndPosition() {
   // position pill
   const rawPos = $("position").value.trim();
   const pos = (rawPos || $("position").placeholder).toUpperCase();
-  let ps = L.pos.size; const pSp = 3.2;
-  while (ps > 15 && measureRich(pos, 700, ps, "Montserrat", pSp) > 820) ps -= 1;
+  const sp = sz("Pos");
+  let ps = L.pos.size * sp; const pSp = 3.2 * sp;
+  while (ps > 12 && measureRich(pos, 700, ps, "Montserrat", pSp) > 840) ps -= 0.5;
   const tw = measureRich(pos, 700, ps, "Montserrat", pSp) - pSp;
-  const pw = tw + 96, ph = L.pos.h, px = W / 2 - pw / 2, py = L.pos.y;
+  const ph = L.pos.h * sp, pw = tw + 96 * sp, px = W / 2 - pw / 2, py = L.pos.cy - ph / 2;
   glassFill(px, py, pw, ph, ph / 2);
   goldFrame(px, py, pw, ph, ph / 2, 2.6);
   ctx.save();
@@ -432,9 +458,10 @@ function drawNameAndPosition() {
   ctx.restore();
   // ornamental rules either side of the pill
   const ry = py + ph / 2;
-  if (px - 70 > 60) {
-    ornamentRule(Math.max(60, px - 260), px - 26, ry, true);
-    ornamentRule(px + pw + 26, Math.min(W - 60, px + pw + 260), ry, false);
+  const rg = 26 * sp;
+  if (px - rg - 40 > 60) {
+    ornamentRule(Math.max(60, px - 260), px - rg, ry, true);
+    ornamentRule(px + pw + rg, Math.min(W - 60, px + pw + 260), ry, false);
   }
 }
 
@@ -459,15 +486,17 @@ let drag = null;
 canvas.addEventListener("pointerdown", (e) => {
   const pt = toCard(e);
   if (!state.photo || !inPhoto(pt)) return;
-  drag = { pt, ox: state.ox, oy: state.oy };
+  const g = photoGeometry();
+  drag = { pt, px: state.px, py: state.py, maxX: g.maxX, maxY: g.maxY };
   canvas.setPointerCapture(e.pointerId); canvas.classList.add("dragging");
 });
 canvas.addEventListener("pointermove", (e) => {
   const pt = toCard(e);
   canvas.classList.toggle("can-drag", !!state.photo && inPhoto(pt));
   if (!drag) return;
-  state.ox = drag.ox + (pt.x - drag.pt.x); state.oy = drag.oy + (pt.y - drag.pt.y);
-  render();
+  if (drag.maxX > 0.5) state.px = clamp1(drag.px + (pt.x - drag.pt.x) / drag.maxX);
+  if (drag.maxY > 0.5) state.py = clamp1(drag.py + (pt.y - drag.pt.y) / drag.maxY);
+  syncPhotoControls(); render();
 });
 const endDrag = () => { drag = null; canvas.classList.remove("dragging"); };
 canvas.addEventListener("pointerup", endDrag);
@@ -478,13 +507,39 @@ canvas.addEventListener("wheel", (e) => {
   setZoom(state.zoom * (e.deltaY < 0 ? 1.06 : 1 / 1.06));
 }, { passive: false });
 
-function setZoom(z) {
-  const nz = Math.max(1, Math.min(4, z));
-  const k = nz / state.zoom; state.ox *= k; state.oy *= k; state.zoom = nz;
-  $("zoom").value = nz; render();
+const clamp1 = (v) => Math.max(-1, Math.min(1, v));
+function syncPhotoControls() {
+  $("zoom").value = state.zoom; $("zoomOut").textContent = Math.round(state.zoom * 100) + "%";
+  $("moveX").value = Math.round(state.px * 100); $("moveXOut").textContent = Math.round(state.px * 100);
+  $("moveY").value = Math.round(state.py * 100); $("moveYOut").textContent = Math.round(state.py * 100);
 }
+function setZoom(z) {
+  state.zoom = Math.max(1, Math.min(4, z));
+  syncPhotoControls(); render();
+}
+// default framing: a little above centre, since faces sit in the upper half of most portraits
+function resetPhoto() { state.zoom = 1; state.px = 0; state.py = 0.4; syncPhotoControls(); render(); }
 $("zoom").addEventListener("input", (e) => setZoom(parseFloat(e.target.value)));
-$("resetPhoto").addEventListener("click", () => { state.zoom = 1; state.ox = 0; state.oy = 0; $("zoom").value = 1; render(); });
+$("moveX").addEventListener("input", (e) => { state.px = e.target.value / 100; syncPhotoControls(); render(); });
+$("moveY").addEventListener("input", (e) => { state.py = e.target.value / 100; syncPhotoControls(); render(); });
+$("resetPhoto").addEventListener("click", resetPhoto);
+
+// ---- sizes (remembered between cards) ----
+const SIZE_STORE = "slsa-card-sizes";
+function syncSizeOutputs() { for (const k of SIZE_KEYS) $("sz" + k + "Out").textContent = $("sz" + k).value + "%"; }
+function saveSizes() {
+  try { localStorage.setItem(SIZE_STORE, JSON.stringify(Object.fromEntries(SIZE_KEYS.map(k => [k, $("sz" + k).value])))); } catch {}
+}
+try {
+  const saved = JSON.parse(localStorage.getItem(SIZE_STORE) || "{}");
+  for (const k of SIZE_KEYS) if (saved[k]) $("sz" + k).value = saved[k];
+} catch {}
+syncSizeOutputs();
+for (const k of SIZE_KEYS) $("sz" + k).addEventListener("input", () => { syncSizeOutputs(); saveSizes(); render(); });
+$("resetSizes").addEventListener("click", () => {
+  for (const k of SIZE_KEYS) $("sz" + k).value = 100;
+  syncSizeOutputs(); saveSizes(); render();
+});
 
 $("photo").addEventListener("change", async (e) => {
   const f = e.target.files[0]; if (!f) return;
@@ -493,12 +548,7 @@ $("photo").addEventListener("change", async (e) => {
     // createImageBitmap honours EXIF orientation from phone cameras
     state.photo = await createImageBitmap(f, { imageOrientation: "from-image" }).catch(() => loadImage(url));
   } finally { URL.revokeObjectURL(url); }
-  state.zoom = 1; state.ox = 0; state.oy = 0; $("zoom").value = 1;
-  // start slightly above centre: faces usually sit in the upper half of a portrait
-  const R = photoRect(); const img = state.photo;
-  const s = Math.max(R.w / img.width, R.h / img.height);
-  state.oy = (img.height * s - R.h) * 0.2;
-  render();
+  resetPhoto();
 });
 for (const el of document.querySelectorAll("input[type=text]")) el.addEventListener("input", render);
 
