@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SLSA Committee Card Maker</title>
+<style>
+  @font-face { font-family: "Cinzel"; font-weight: 500; src: url("{{FONT_Cinzel-500}}") format("woff2"); }
+  @font-face { font-family: "Cinzel"; font-weight: 600; src: url("{{FONT_Cinzel-600}}") format("woff2"); }
+  @font-face { font-family: "Cinzel"; font-weight: 700; src: url("{{FONT_Cinzel-700}}") format("woff2"); }
+  @font-face { font-family: "Montserrat"; font-weight: 500; src: url("{{FONT_Montserrat-500}}") format("woff2"); }
+  @font-face { font-family: "Montserrat"; font-weight: 600; src: url("{{FONT_Montserrat-600}}") format("woff2"); }
+  @font-face { font-family: "Montserrat"; font-weight: 700; src: url("{{FONT_Montserrat-700}}") format("woff2"); }
+
+  :root {
+    --bg: #06140e;
+    --panel: #0c2219;
+    --line: #2a4a3b;
+    --gold: #e2bd5f;
+    --gold-dim: #a98a43;
+    --text: #f3ede0;
+    --muted: #9fb2a8;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: "Montserrat", system-ui, sans-serif; }
+  .app { display: grid; grid-template-columns: minmax(300px, 380px) 1fr; gap: 32px;
+    max-width: 1180px; margin: 0 auto; padding: 28px 24px 40px; align-items: start; }
+  h1 { font-family: "Cinzel", serif; font-weight: 600; color: var(--gold); font-size: 22px;
+    letter-spacing: .06em; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: 13px; margin: 0 0 22px; line-height: 1.5; }
+  form { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+  fieldset { border: 0; padding: 0; margin: 0 0 18px; }
+  legend { font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--gold); margin-bottom: 10px; padding: 0; }
+  label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin: 10px 0 5px; }
+  input[type=text] { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line);
+    background: #071a12; color: var(--text); font: 500 14px "Montserrat", sans-serif; }
+  input[type=text]:focus { outline: 2px solid var(--gold-dim); outline-offset: 0; border-color: transparent; }
+  .file { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
+    padding: 14px; border: 1.5px dashed var(--gold-dim); border-radius: 10px; cursor: pointer;
+    color: var(--gold); font-weight: 600; font-size: 14px; background: #071a12; }
+  .file:hover { background: #0a2419; }
+  .file input { display: none; }
+  .row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+  .row label { margin: 0; white-space: nowrap; }
+  input[type=range] { flex: 1; accent-color: var(--gold); }
+  .hint { font-size: 12px; color: var(--muted); margin: 8px 0 0; line-height: 1.45; }
+  button { font: 600 14px "Montserrat", sans-serif; border-radius: 10px; cursor: pointer; padding: 12px 14px; }
+  .btn-gold { width: 100%; border: 0; color: #1d1405;
+    background: linear-gradient(135deg, #b8872b, #f7e08a 40%, #c99a3a 70%, #f0d27a); }
+  .btn-gold:hover { filter: brightness(1.06); }
+  .btn-ghost { background: transparent; border: 1px solid var(--line); color: var(--text); }
+  .btn-ghost:hover { border-color: var(--gold-dim); }
+  .btn-small { padding: 6px 10px; font-size: 12px; }
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .preview { position: sticky; top: 20px; }
+  .stage { width: 100%; max-width: 640px; margin: 0 auto; }
+  canvas { display: block; width: 100%; height: auto; border-radius: 6px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.55); touch-action: none; }
+  canvas.can-drag { cursor: grab; }
+  canvas.dragging { cursor: grabbing; }
+  .meta { text-align: center; color: var(--muted); font-size: 12px; margin-top: 10px; }
+  @media (max-width: 860px) {
+    .app { grid-template-columns: 1fr; }
+    .preview { position: static; order: -1; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div>
+    <h1>SLSA Card Maker</h1>
+    <p class="sub">Fill in the details, add a photo, then download a 2160 × 2700 image ready for Instagram.</p>
+    <form id="form" autocomplete="off" onsubmit="return false">
+      <fieldset>
+        <legend>Photo</legend>
+        <label class="file"><input type="file" id="photo" accept="image/*">⬆ Choose photo</label>
+        <div class="row"><label for="zoom">Zoom</label><input type="range" id="zoom" min="1" max="4" step="0.01" value="1">
+          <button type="button" class="btn-ghost btn-small" id="resetPhoto">Reset</button></div>
+        <p class="hint">Drag the photo in the preview to reposition it. Scroll or use the slider to zoom.</p>
+      </fieldset>
+      <fieldset>
+        <legend>Person</legend>
+        <label for="name">Name</label><input type="text" id="name" placeholder="Mindulee Herath">
+        <label for="position">Position</label><input type="text" id="position" placeholder="Media Marketing Manager">
+      </fieldset>
+      <fieldset>
+        <legend>About</legend>
+        <label for="study">Studying</label><input type="text" id="study" placeholder="Psychology 3rd year">
+        <label for="food">Favourite food</label><input type="text" id="food" placeholder="Kottu">
+        <label for="song">Favourite song</label><input type="text" id="song" placeholder="Diasge Nangila">
+        <label for="cant">Can't live without</label><input type="text" id="cant" placeholder="Netflix">
+      </fieldset>
+      <div class="actions">
+        <button type="button" class="btn-gold" id="dlPng">Download PNG</button>
+        <button type="button" class="btn-ghost" id="dlJpg">Download JPG</button>
+      </div>
+      <p class="hint">PNG is the highest quality. JPG is a much smaller file and looks the same on Instagram.</p>
+    </form>
+  </div>
+  <div class="preview">
+    <div class="stage"><canvas id="card" width="2160" height="2700"></canvas></div>
+    <div class="meta">Preview · exports at 2160 × 2700 px</div>
+  </div>
+</div>
+
+<script>
+"use strict";
+const ASSETS = {
+  background: "{{IMG_background.jpg}}",
+  logo: "{{IMG_logo-peacock.png}}",
+};
+
+// ---- layout (designed on a 1080 x 1350 grid, rendered at 2x) ----------------
+const SCALE = 2;
+const W = 1080, H = 1350;
+const L = {
+  logo:   { cy: 118, h: 178 },
+  rule:   { y: 118, gap: 112, len: 330 },
+  photo:  { x: 42, y: 296, w: 476, h: 692, r: 38, inset: 15 },
+  boxes:  { x: 556, y: 296, w: 482, h: 152, gap: 28, r: 48 },
+  icon:   { r: 43, dx: 76 },
+  name:   { y: 1112, size: 74, maxW: 980 },
+  pos:    { y: 1164, h: 66, size: 25 },
+};
+const CATEGORIES = [
+  { id: "study", label: "Studying",            icon: "book"  },
+  { id: "food",  label: "Favourite Food",      icon: "food"  },
+  { id: "song",  label: "Favourite Song",      icon: "music" },
+  { id: "cant",  label: "Can’t Live Without", icon: "spark" },
+];
+
+const IVORY = "#fbf6ea";
+const GOLD_STOPS = [
+  [0.00, "#a8781f"], [0.22, "#f3d77a"], [0.42, "#fff1b8"],
+  [0.60, "#d4a440"], [0.82, "#f5dc8a"], [1.00, "#b4862c"],
+];
+
+// ---- state -------------------------------------------------------------------
+const canvas = document.getElementById("card");
+const ctx = canvas.getContext("2d");
+const $ = (id) => document.getElementById(id);
+const state = { photo: null, zoom: 1, ox: 0, oy: 0 };
+let bgImg, logoImg;
+
+function loadImage(src) {
+  return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+}
+
+// ---- drawing helpers ----------------------------------------------------------
+function gold(x0, y0, x1, y1) {
+  const g = ctx.createLinearGradient(x0, y0, x1, y1);
+  for (const [o, c] of GOLD_STOPS) g.addColorStop(o, c);
+  return g;
+}
+function rr(x, y, w, h, r) {
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, r);
+}
+function shadow(blur, color = "rgba(0,0,0,.55)", oy = 0) {
+  ctx.shadowColor = color; ctx.shadowBlur = blur * SCALE; ctx.shadowOffsetY = oy * SCALE; ctx.shadowOffsetX = 0;
+}
+function noShadow() { ctx.shadowColor = "transparent"; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0; }
+
+function font(weight, size, family) { return `${weight} ${size}px "${family}"`; }
+
+// Text with optional letter spacing and ordinal superscripts (3rd -> 3ʳᵈ).
+function segments(text) {
+  const out = []; const re = /(\d)(st|nd|rd|th)\b/gi; let last = 0, m;
+  while ((m = re.exec(text))) {
+    out.push({ t: text.slice(last, m.index + 1), sup: false });
+    out.push({ t: m[2], sup: true });
+    last = m.index + m[0].length;
+  }
+  out.push({ t: text.slice(last), sup: false });
+  return out.filter(s => s.t);
+}
+function measureRich(text, weight, size, family, spacing = 0) {
+  let w = 0;
+  for (const s of segments(text)) {
+    const sz = s.sup ? size * 0.6 : size;
+    ctx.font = font(weight, sz, family); ctx.letterSpacing = `${spacing}px`;
+    w += ctx.measureText(s.t).width;
+  }
+  ctx.letterSpacing = "0px";
+  return w;
+}
+function drawRich(text, x, y, weight, size, family, fill, align = "left", spacing = 0) {
+  const total = measureRich(text, weight, size, family, spacing);
+  let cx = align === "center" ? x - total / 2 : align === "right" ? x - total : x;
+  ctx.textBaseline = "alphabetic"; ctx.textAlign = "left"; ctx.fillStyle = fill;
+  for (const s of segments(text)) {
+    const sz = s.sup ? size * 0.6 : size;
+    ctx.font = font(weight, sz, family); ctx.letterSpacing = `${spacing}px`;
+    ctx.fillText(s.t, cx, s.sup ? y - size * 0.36 : y);
+    cx += ctx.measureText(s.t).width;
+  }
+  ctx.letterSpacing = "0px";
+}
+// Wrap into at most `maxLines` lines, shrinking the font until it fits.
+function fitLines(text, weight, maxSize, minSize, family, maxW, maxLines) {
+  for (let size = maxSize; size >= minSize; size -= 1) {
+    if (measureRich(text, weight, size, family) <= maxW) return { size, lines: [text] };
+  }
+  const words = text.split(/\s+/);
+  for (let size = maxSize; size >= minSize; size -= 1) {
+    const lines = []; let cur = "";
+    for (const w of words) {
+      const t = cur ? cur + " " + w : w;
+      if (measureRich(t, weight, size, family) <= maxW || !cur) cur = t; else { lines.push(cur); cur = w; }
+    }
+    lines.push(cur);
+    if (lines.length <= maxLines && lines.every(l => measureRich(l, weight, size, family) <= maxW))
+      return { size, lines };
+  }
+  return { size: minSize, lines: [text] }; // last resort: very long single word
+}
+
+// ---- icons (64 x 64 design grid, stroked in gold) -------------------------------
+const ICONS = {
+  book: {
+    stroke: [
+      "M32 17 C25 12 15 11 8 13 V47 C15 45 25 46 32 51 Z",
+      "M32 17 C39 12 49 11 56 13 V47 C49 45 39 46 32 51 Z",
+      "M4 18 V52 C14 50 24 51 32 56 C40 51 50 50 60 52 V18",
+      "M13 23 C18 22 23 23 27 25", "M13 30 C18 29 23 30 27 32", "M13 37 C18 36 23 37 27 39",
+      "M51 23 C46 22 41 23 37 25", "M51 30 C46 29 41 30 37 32", "M51 37 C46 36 41 37 37 39",
+    ],
+  },
+  food: {
+    stroke: ["M15 8 V22", "M21.5 8 V22", "M28 8 V22", "M15 22 C15 30 28 30 28 22", "M21.5 28 V56"],
+    fill: ["M42 7 C51 12 53 27 48.5 35 L46.5 35.5 L46.5 55 Q44.25 58.5 42 55 Z"],
+  },
+  music: {
+    stroke: ["M24 45 V18", "M50 39 V12"],
+    fill: ["M24 15.5 L50 9.5 L50 17.5 L24 23.5 Z"],
+    ellipses: [[18.5, 46.5, 7.5, 5.6], [44.5, 40.5, 7.5, 5.6]],
+  },
+  spark: {
+    stroke: [
+      "M28 14 C29.5 28.5 33.5 32.5 48 34 C33.5 35.5 29.5 39.5 28 54 C26.5 39.5 22.5 35.5 8 34 C22.5 32.5 26.5 28.5 28 14 Z",
+    ],
+    fill: ["M50 44 C50.6 48.4 51.6 49.4 56 50 C51.6 50.6 50.6 51.6 50 56 C49.4 51.6 48.4 50.6 44 50 C48.4 49.4 49.4 48.4 50 44 Z"],
+    circles: [[47, 17, 4.6]],
+  },
+};
+function drawIcon(name, cx, cy, size) {
+  const def = ICONS[name]; const s = size / 64;
+  ctx.save();
+  ctx.translate(cx - size / 2, cy - size / 2); ctx.scale(s, s);
+  const g = gold(0, 0, 64, 64);
+  ctx.strokeStyle = g; ctx.fillStyle = g;
+  ctx.lineWidth = 3.4; ctx.lineCap = "round"; ctx.lineJoin = "round";
+  for (const d of def.stroke || []) ctx.stroke(new Path2D(d));
+  for (const d of def.fill || []) ctx.fill(new Path2D(d));
+  for (const [x, y, rx, ry] of def.ellipses || []) {
+    ctx.beginPath(); ctx.ellipse(x, y, rx, ry, -0.42, 0, Math.PI * 2); ctx.fill();
+  }
+  for (const [x, y, r] of def.circles || []) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke(); }
+  ctx.restore();
+}
+
+// ---- card sections ----------------------------------------------------------------
+function drawBackground() {
+  ctx.drawImage(bgImg, 0, 0, W, H);
+  // soft vignette for depth and text contrast
+  const v = ctx.createRadialGradient(W / 2, H * 0.48, H * 0.25, W / 2, H * 0.5, H * 0.78);
+  v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(0,8,5,.55)");
+  ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+  // darken the bottom a touch so the name reads clearly
+  const b = ctx.createLinearGradient(0, H * 0.72, 0, H);
+  b.addColorStop(0, "rgba(0,10,6,0)"); b.addColorStop(1, "rgba(0,10,6,.45)");
+  ctx.fillStyle = b; ctx.fillRect(0, H * 0.72, W, H * 0.28);
+}
+
+function ornamentRule(x0, x1, y, fadeTowardStart) {
+  // tapered gold line ending in a small diamond near the centrepiece
+  const g = ctx.createLinearGradient(x0, y, x1, y);
+  if (fadeTowardStart) { g.addColorStop(0, "rgba(226,189,95,0)"); g.addColorStop(1, "#f3d77a"); }
+  else { g.addColorStop(0, "#f3d77a"); g.addColorStop(1, "rgba(226,189,95,0)"); }
+  ctx.strokeStyle = g; ctx.lineWidth = 2; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
+  const dx = fadeTowardStart ? x1 + 9 : x0 - 9;
+  ctx.fillStyle = gold(dx - 6, y - 6, dx + 6, y + 6);
+  ctx.beginPath(); ctx.moveTo(dx, y - 6); ctx.lineTo(dx + 6, y); ctx.lineTo(dx, y + 6); ctx.lineTo(dx - 6, y);
+  ctx.closePath(); ctx.fill();
+}
+
+function drawHeader() {
+  const { cy, h } = L.logo;
+  const w = h * logoImg.width / logoImg.height;
+  ctx.save();
+  shadow(22, "rgba(0,0,0,.6)", 4);
+  ctx.drawImage(logoImg, W / 2 - w / 2, cy - h / 2, w, h);
+  ctx.restore();
+  const { y, gap, len } = L.rule;
+  ornamentRule(W / 2 - gap - len, W / 2 - gap, y, true);
+  ornamentRule(W / 2 + gap, W / 2 + gap + len, y, false);
+}
+
+function goldFrame(x, y, w, h, r, lw) {
+  ctx.save();
+  shadow(18, "rgba(0,0,0,.55)", 6);
+  rr(x, y, w, h, r);
+  ctx.strokeStyle = gold(x, y, x + w, y + h); ctx.lineWidth = lw; ctx.stroke();
+  ctx.restore();
+  // thin highlight along the inside edge
+  ctx.save();
+  rr(x + lw * 0.5 + 1, y + lw * 0.5 + 1, w - lw - 2, h - lw - 2, Math.max(r - lw * 0.5 - 1, 0));
+  ctx.strokeStyle = "rgba(255,240,190,.28)"; ctx.lineWidth = 1; ctx.stroke();
+  ctx.restore();
+}
+
+function glassFill(x, y, w, h, r) {
+  ctx.save();
+  rr(x, y, w, h, r);
+  const g = ctx.createLinearGradient(x, y, x + w, y + h);
+  g.addColorStop(0, "rgba(4,32,20,.62)"); g.addColorStop(1, "rgba(1,16,10,.72)");
+  ctx.fillStyle = g; ctx.fill();
+  ctx.restore();
+}
+
+function photoRect() {
+  const p = L.photo, i = p.inset;
+  return { x: p.x + i, y: p.y + i, w: p.w - 2 * i, h: p.h - 2 * i, r: p.r - i * 0.6 };
+}
+function photoGeometry() {
+  const R = photoRect(), img = state.photo;
+  const cover = Math.max(R.w / img.width, R.h / img.height);
+  const s = cover * state.zoom;
+  const dw = img.width * s, dh = img.height * s;
+  // keep the photo covering the frame whatever the offset
+  const maxX = (dw - R.w) / 2, maxY = (dh - R.h) / 2;
+  state.ox = Math.max(-maxX, Math.min(maxX, state.ox));
+  state.oy = Math.max(-maxY, Math.min(maxY, state.oy));
+  return { R, dx: R.x + (R.w - dw) / 2 + state.ox, dy: R.y + (R.h - dh) / 2 + state.oy, dw, dh };
+}
+
+function drawPhoto() {
+  const p = L.photo;
+  glassFill(p.x, p.y, p.w, p.h, p.r);
+  const R = photoRect();
+  ctx.save();
+  rr(R.x, R.y, R.w, R.h, R.r); ctx.clip();
+  if (state.photo) {
+    const g = photoGeometry();
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(state.photo, g.dx, g.dy, g.dw, g.dh);
+    // gentle inner shading so the photo sits inside the frame
+    const s = ctx.createLinearGradient(0, R.y + R.h * 0.7, 0, R.y + R.h);
+    s.addColorStop(0, "rgba(0,0,0,0)"); s.addColorStop(1, "rgba(0,0,0,.18)");
+    ctx.fillStyle = s; ctx.fillRect(R.x, R.y, R.w, R.h);
+  } else {
+    ctx.fillStyle = "rgba(0,0,0,.25)"; ctx.fillRect(R.x, R.y, R.w, R.h);
+    ctx.globalAlpha = 0.75;
+    drawRich("Add a photo", R.x + R.w / 2, R.y + R.h / 2 + 10, 600, 28, "Montserrat", gold(R.x, R.y, R.x + R.w, R.y + R.h), "center", 2);
+  }
+  ctx.restore();
+  // fine gold line hugging the photo
+  rr(R.x, R.y, R.w, R.h, R.r);
+  ctx.strokeStyle = "rgba(243,215,122,.55)"; ctx.lineWidth = 1.5; ctx.stroke();
+  goldFrame(p.x, p.y, p.w, p.h, p.r, 5);
+}
+
+function drawBoxes() {
+  const B = L.boxes, I = L.icon;
+  CATEGORIES.forEach((cat, idx) => {
+    const x = B.x, y = B.y + idx * (B.h + B.gap), w = B.w, h = B.h;
+    glassFill(x, y, w, h, B.r);
+    goldFrame(x, y, w, h, B.r, 4);
+
+    // icon medallion
+    const cx = x + I.dx, cy = y + h / 2;
+    ctx.save();
+    ctx.beginPath(); ctx.arc(cx, cy, I.r, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(0,14,8,.55)"; ctx.fill();
+    shadow(10, "rgba(0,0,0,.5)", 2);
+    ctx.strokeStyle = gold(cx - I.r, cy - I.r, cx + I.r, cy + I.r); ctx.lineWidth = 2.6; ctx.stroke();
+    ctx.restore();
+    ctx.beginPath(); ctx.arc(cx, cy, I.r - 6, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(243,215,122,.28)"; ctx.lineWidth = 1; ctx.stroke();
+    drawIcon(cat.icon, cx, cy, I.r * 1.22);
+
+    // text
+    const tx = cx + I.r + 26, maxW = x + w - 30 - tx;
+    const raw = $(cat.id).value.trim();
+    const value = raw || $(cat.id).placeholder;
+    const labelSize = 15, labelGap = 12;
+    const fit = fitLines(value, 600, 32, 20, "Montserrat", maxW, 2);
+    const lineH = fit.size * 1.18;
+    const blockH = labelSize + labelGap + fit.size * 0.74 + (fit.lines.length - 1) * lineH;
+    let ty = cy - blockH / 2 + labelSize * 0.74;
+    drawRich(cat.label.toUpperCase(), tx, ty, 700, labelSize, "Montserrat", gold(tx, ty - 14, tx + 220, ty), "left", 2.6);
+    ty += labelGap + fit.size * 0.74 + (labelSize - labelSize * 0.74);
+    ctx.save();
+    shadow(6, "rgba(0,0,0,.6)", 1);
+    ctx.globalAlpha = raw ? 1 : 0.45;
+    for (const line of fit.lines) { drawRich(line, tx, ty, 600, fit.size, "Montserrat", IVORY); ty += lineH; }
+    ctx.restore();
+  });
+}
+
+function drawNameAndPosition() {
+  // name
+  const rawName = $("name").value.trim();
+  const name = (rawName || $("name").placeholder).toUpperCase();
+  let size = L.name.size;
+  const spacing = (s) => s * 0.06;
+  while (size > 36 && measureRich(name, 600, size, "Cinzel", spacing(size)) > L.name.maxW) size -= 1;
+  ctx.save();
+  ctx.globalAlpha = rawName ? 1 : 0.45;
+  shadow(16, "rgba(0,0,0,.7)", 4);
+  const ng = ctx.createLinearGradient(0, L.name.y - size * 0.75, 0, L.name.y);
+  ng.addColorStop(0, "#ffffff"); ng.addColorStop(1, "#f1e2bb");
+  drawRich(name, W / 2 + spacing(size) / 2, L.name.y, 600, size, "Cinzel", ng, "center", spacing(size));
+  ctx.restore();
+
+  // position pill
+  const rawPos = $("position").value.trim();
+  const pos = (rawPos || $("position").placeholder).toUpperCase();
+  let ps = L.pos.size; const pSp = 3.2;
+  while (ps > 15 && measureRich(pos, 700, ps, "Montserrat", pSp) > 820) ps -= 1;
+  const tw = measureRich(pos, 700, ps, "Montserrat", pSp) - pSp;
+  const pw = tw + 96, ph = L.pos.h, px = W / 2 - pw / 2, py = L.pos.y;
+  glassFill(px, py, pw, ph, ph / 2);
+  goldFrame(px, py, pw, ph, ph / 2, 2.6);
+  ctx.save();
+  ctx.globalAlpha = rawPos ? 1 : 0.45;
+  shadow(4, "rgba(0,0,0,.5)", 1);
+  const baseline = py + ph / 2 + ps * 0.36;
+  drawRich(pos, W / 2 + pSp / 2, baseline, 700, ps, "Montserrat", gold(px, py, px + pw, py + ph), "center", pSp);
+  ctx.restore();
+  // ornamental rules either side of the pill
+  const ry = py + ph / 2;
+  if (px - 70 > 60) {
+    ornamentRule(Math.max(60, px - 260), px - 26, ry, true);
+    ornamentRule(px + pw + 26, Math.min(W - 60, px + pw + 260), ry, false);
+  }
+}
+
+function render() {
+  ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  drawBackground();
+  drawHeader();
+  drawPhoto();
+  drawBoxes();
+  drawNameAndPosition();
+}
+
+// ---- interaction -------------------------------------------------------------------
+function toCard(ev) {
+  const r = canvas.getBoundingClientRect();
+  return { x: (ev.clientX - r.left) / r.width * W, y: (ev.clientY - r.top) / r.height * H };
+}
+function inPhoto(pt) { const R = photoRect(); return pt.x >= R.x && pt.x <= R.x + R.w && pt.y >= R.y && pt.y <= R.y + R.h; }
+
+let drag = null;
+canvas.addEventListener("pointerdown", (e) => {
+  const pt = toCard(e);
+  if (!state.photo || !inPhoto(pt)) return;
+  drag = { pt, ox: state.ox, oy: state.oy };
+  canvas.setPointerCapture(e.pointerId); canvas.classList.add("dragging");
+});
+canvas.addEventListener("pointermove", (e) => {
+  const pt = toCard(e);
+  canvas.classList.toggle("can-drag", !!state.photo && inPhoto(pt));
+  if (!drag) return;
+  state.ox = drag.ox + (pt.x - drag.pt.x); state.oy = drag.oy + (pt.y - drag.pt.y);
+  render();
+});
+const endDrag = () => { drag = null; canvas.classList.remove("dragging"); };
+canvas.addEventListener("pointerup", endDrag);
+canvas.addEventListener("pointercancel", endDrag);
+canvas.addEventListener("wheel", (e) => {
+  if (!state.photo || !inPhoto(toCard(e))) return;
+  e.preventDefault();
+  setZoom(state.zoom * (e.deltaY < 0 ? 1.06 : 1 / 1.06));
+}, { passive: false });
+
+function setZoom(z) {
+  const nz = Math.max(1, Math.min(4, z));
+  const k = nz / state.zoom; state.ox *= k; state.oy *= k; state.zoom = nz;
+  $("zoom").value = nz; render();
+}
+$("zoom").addEventListener("input", (e) => setZoom(parseFloat(e.target.value)));
+$("resetPhoto").addEventListener("click", () => { state.zoom = 1; state.ox = 0; state.oy = 0; $("zoom").value = 1; render(); });
+
+$("photo").addEventListener("change", async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  const url = URL.createObjectURL(f);
+  try {
+    // createImageBitmap honours EXIF orientation from phone cameras
+    state.photo = await createImageBitmap(f, { imageOrientation: "from-image" }).catch(() => loadImage(url));
+  } finally { URL.revokeObjectURL(url); }
+  state.zoom = 1; state.ox = 0; state.oy = 0; $("zoom").value = 1;
+  // start slightly above centre: faces usually sit in the upper half of a portrait
+  const R = photoRect(); const img = state.photo;
+  const s = Math.max(R.w / img.width, R.h / img.height);
+  state.oy = (img.height * s - R.h) * 0.2;
+  render();
+});
+for (const el of document.querySelectorAll("input[type=text]")) el.addEventListener("input", render);
+
+function download(type, ext, quality) {
+  const missing = ["name", "position", ...CATEGORIES.map(c => c.id)]
+    .filter(id => !$(id).value.trim()).map(id => document.querySelector(`label[for=${id}]`).textContent);
+  if (!state.photo) missing.unshift("Photo");
+  if (missing.length && !confirm(`These are still empty and will show example text in the image:\n\n• ${missing.join("\n• ")}\n\nDownload anyway?`)) return;
+  const base = ($("name").value.trim() || "card").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-");
+  canvas.toBlob((blob) => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = `SLSA-${base}.${ext}`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }, type, quality);
+}
+$("dlPng").addEventListener("click", () => download("image/png", "png"));
+$("dlJpg").addEventListener("click", () => download("image/jpeg", "jpg", 0.94));
+
+// ---- boot ----------------------------------------------------------------------------
+(async () => {
+  [bgImg, logoImg] = await Promise.all([loadImage(ASSETS.background), loadImage(ASSETS.logo)]);
+  await Promise.all(["500", "600", "700"].flatMap(w => [
+    document.fonts.load(`${w} 40px "Cinzel"`), document.fonts.load(`${w} 40px "Montserrat"`)]));
+  render();
+  window.__ready = true;
+})();
+</script>
+</body>
+</html>
