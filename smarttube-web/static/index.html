@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SmartTube">
+<meta name="theme-color" content="#0f0f0f">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="icon" href="/icon-192.png">
+<title>SmartTube Web</title>
+<style>
+  :root { --bg:#0f0f0f; --panel:#1c1c1c; --line:#2a2a2a; --text:#f1f1f1; --dim:#a0a0a0; --accent:#e53935; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; background:var(--bg); color:var(--text);
+    font:15px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
+  body { padding-bottom:calc(64px + env(safe-area-inset-bottom)); }
+  header { position:sticky; top:0; z-index:5; background:rgba(15,15,15,.92); backdrop-filter:blur(12px);
+    -webkit-backdrop-filter:blur(12px); padding:calc(10px + env(safe-area-inset-top)) 14px 10px;
+    display:flex; align-items:center; gap:10px; border-bottom:1px solid var(--line); }
+  .logo { font-weight:700; font-size:19px; display:flex; align-items:center; gap:7px; flex:1; }
+  .logo i { width:26px; height:18px; background:var(--accent); border-radius:5px; position:relative; }
+  .logo i::after { content:""; position:absolute; left:10px; top:5px; border:4px solid transparent;
+    border-left:7px solid #fff; border-right:0; }
+  .avatar { width:32px; height:32px; border-radius:50%; background:#333; object-fit:cover; border:0; padding:0; }
+  button { font:inherit; color:inherit; cursor:pointer; }
+  .btn { background:var(--accent); border:0; border-radius:20px; padding:10px 18px; font-weight:600; color:#fff; }
+  .btn.ghost { background:var(--panel); border:1px solid var(--line); }
+  main { max-width:1100px; margin:0 auto; padding:12px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:18px 14px; }
+  .card { display:block; color:inherit; text-decoration:none; }
+  .thumb { position:relative; aspect-ratio:16/9; border-radius:12px; overflow:hidden; background:#222; }
+  .thumb img { width:100%; height:100%; object-fit:cover; display:block; }
+  .badge { position:absolute; right:6px; bottom:6px; background:rgba(0,0,0,.8); font-size:12px;
+    font-weight:600; padding:2px 5px; border-radius:4px; }
+  .badge.live { background:var(--accent); }
+  .meta { padding:8px 2px 0; }
+  .title { font-weight:600; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .sub { color:var(--dim); font-size:13px; margin-top:3px; }
+  .center { text-align:center; padding:60px 20px; color:var(--dim); }
+  .center h2 { color:var(--text); margin:0 0 8px; }
+  .center .btn { margin-top:16px; }
+  .spinner { width:30px; height:30px; margin:60px auto; border:3px solid #333; border-top-color:var(--accent);
+    border-radius:50%; animation:spin .8s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .searchbar { display:flex; gap:8px; margin-bottom:12px; position:relative; }
+  .searchbar input { flex:1; background:var(--panel); border:1px solid var(--line); color:var(--text);
+    border-radius:22px; padding:11px 16px; font-size:16px; outline:none; -webkit-appearance:none; }
+  .searchbar input:focus { border-color:#555; }
+  .suggest { position:absolute; top:48px; left:0; right:0; background:var(--panel); border:1px solid var(--line);
+    border-radius:14px; overflow:hidden; z-index:4; }
+  .suggest div { padding:11px 16px; border-bottom:1px solid var(--line); }
+  .suggest div:last-child { border:0; }
+  nav { position:fixed; bottom:0; left:0; right:0; z-index:6; display:flex; background:rgba(15,15,15,.95);
+    backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); border-top:1px solid var(--line);
+    padding-bottom:env(safe-area-inset-bottom); }
+  nav button { flex:1; background:none; border:0; padding:9px 0 8px; color:var(--dim); font-size:11px;
+    display:flex; flex-direction:column; align-items:center; gap:3px; }
+  nav button.on { color:var(--text); }
+  nav svg { width:24px; height:24px; fill:currentColor; }
+  #player { position:fixed; inset:0; z-index:10; background:#000; display:none; flex-direction:column;
+    padding-top:env(safe-area-inset-top); }
+  #player.open { display:flex; }
+  #player .bar { display:flex; align-items:center; gap:10px; padding:8px 12px; }
+  #player .bar button { background:none; border:0; font-size:28px; line-height:1; padding:4px 8px; }
+  #player .frame { width:100%; aspect-ratio:16/9; max-height:75vh; background:#000; }
+  #player video { width:100%; height:100%; display:block; background:#000; }
+  #player .msg { height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    text-align:center; color:var(--dim); padding:20px; gap:12px; }
+  #player .info { padding:12px 14px; }
+  #player .info .title { -webkit-line-clamp:3; font-size:17px; }
+  #player .info a { color:var(--dim); font-size:13px; display:inline-block; margin-top:10px; }
+  .menu { position:absolute; right:12px; top:calc(52px + env(safe-area-inset-top)); background:var(--panel);
+    border:1px solid var(--line); border-radius:14px; padding:14px; min-width:220px; z-index:7; }
+  .menu .sub { margin:2px 0 12px; }
+  .chanrow { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:4px; }
+  .follow { padding:8px 16px; font-size:14px; }
+  .follow.on { background:var(--panel); border:1px solid var(--line); color:var(--text); }
+  .signin { color:var(--text); text-decoration:none; font-size:14px; border:1px solid var(--line);
+    border-radius:16px; padding:6px 12px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><i></i>SmartTube</div>
+  <a class="signin" id="signinBtn" href="/auth/login" hidden>Sign in</a>
+  <button class="avatar" id="avatarBtn" hidden aria-label="Account"></button>
+</header>
+<div class="menu" id="menu" hidden></div>
+<main id="view"></main>
+
+<nav>
+  <button id="tabHome" class="on" onclick="go('home')">
+    <svg viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg>Home</button>
+  <button id="tabSearch" onclick="go('search')">
+    <svg viewBox="0 0 24 24"><path d="M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10z"/></svg>Search</button>
+</nav>
+
+<div id="player">
+  <div class="bar"><button onclick="closePlayer()" aria-label="Close">&#x2039;</button></div>
+  <div class="frame" id="frame"></div>
+  <div class="info"><div class="title" id="pTitle"></div>
+    <div class="chanrow"><div class="sub" id="pSub"></div>
+      <button class="btn follow" id="followBtn" hidden onclick="toggleFollow()">Follow</button></div>
+    <a id="pLink" target="_blank" rel="noopener">Open in YouTube app</a></div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const view = $('#view');
+let me = { signedIn:false };
+let tab = 'home';
+let lastQuery = sessionStorage.getItem('q') || '';
+let searchResults = null;
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function fmtDur(s) { if (!s) return ''; s = Math.round(s); const h = s/3600|0, m = (s%3600)/60|0, x = s%60;
+  return (h ? h + ':' + String(m).padStart(2,'0') : m) + ':' + String(x).padStart(2,'0'); }
+function fmtViews(n) { if (n == null) return ''; const u = [[1e9,'B'],[1e6,'M'],[1e3,'K']].find(([v]) => n >= v);
+  return (u ? (n/u[0]).toFixed(n/u[0] < 10 ? 1 : 0).replace(/\.0$/,'') + u[1] : n) + ' views'; }
+function fmtAgo(iso) { if (!iso) return ''; const d = (Date.now() - new Date(iso)) / 1000;
+  const units = [[31536000,'year'],[2592000,'month'],[604800,'week'],[86400,'day'],[3600,'hour'],[60,'minute']];
+  for (const [s,n] of units) if (d >= s) { const v = d/s|0; return `${v} ${n}${v>1?'s':''} ago`; } return 'just now'; }
+
+async function api(path) {
+  const r = await fetch(path, { credentials:'same-origin' });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || ('Error ' + r.status));
+  return data;
+}
+
+function cards(items) {
+  return '<div class="grid">' + items.map(v => {
+    const badge = v.live ? '<span class="badge live">LIVE</span>' : v.short ? '<span class="badge">SHORT</span>'
+      : v.duration ? `<span class="badge">${fmtDur(v.duration)}</span>` : '';
+    const sub = [v.channel, fmtViews(v.views), fmtAgo(v.published)].filter(Boolean).map(esc).join(' · ');
+    return `<a class="card" href="#" data-id="${esc(v.id)}" data-title="${esc(v.title)}" data-channel="${esc(v.channel)}" data-cid="${esc(v.channelId || '')}">
+      <div class="thumb"><img loading="lazy" src="https://i.ytimg.com/vi/${esc(v.id)}/mqdefault.jpg" alt="">${badge}</div>
+      <div class="meta"><div class="title">${esc(v.title)}</div><div class="sub">${sub}</div></div></a>`;
+  }).join('') + '</div>';
+}
+
+view.addEventListener('click', e => {
+  const c = e.target.closest('.card');
+  if (c) { e.preventDefault(); showPlayer(c.dataset.id, c.dataset.title, c.dataset.channel, c.dataset.cid); }
+});
+
+// ----- Followed channels (saved on this phone; no account needed) -----
+const follows = () => JSON.parse(localStorage.getItem('follows') || '[]');
+const saveFollows = list => localStorage.setItem('follows', JSON.stringify(list));
+let current = { channel:'', channelId:'' };
+function updateFollowBtn() {
+  const b = $('#followBtn');
+  b.hidden = !current.channelId;
+  const on = follows().some(c => c.id === current.channelId);
+  b.textContent = on ? 'Following' : 'Follow';
+  b.classList.toggle('on', on);
+}
+function toggleFollow() {
+  let list = follows();
+  if (list.some(c => c.id === current.channelId)) list = list.filter(c => c.id !== current.channelId);
+  else list.push({ id: current.channelId, name: current.channel });
+  saveFollows(list); updateFollowBtn(); homeDirty = true;
+}
+let homeDirty = false;
+
+async function renderFollowed() {
+  const list = follows();
+  if (!list.length) {
+    view.innerHTML = `<div class="center"><h2>Welcome to SmartTube</h2>
+      Search for anything and watch it ad-free. Tap <b>Follow</b> under a video to add its channel here.
+      No account needed.<br><button class="btn" onclick="go('search')">Search</button>
+      ${me.configured ? '<p style="margin-top:28px">Or <a href="/auth/login" style="color:var(--text)">sign in with Google</a> to see your YouTube subscriptions.</p>' : ''}</div>`;
+    return;
+  }
+  view.innerHTML = '<div class="spinner"></div>';
+  try {
+    const r = await fetch('/api/feed', { method:'POST', headers:{ 'Content-Type':'application/json' },
+      body: JSON.stringify({ channels: list }) });
+    const d = await r.json();
+    if (tab !== 'home') return;
+    view.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin:0 2px 12px">
+        <span class="sub">Latest from ${list.length} followed channel${list.length > 1 ? 's' : ''}</span>
+        <button class="btn ghost" style="padding:6px 14px" onclick="renderHome()">Refresh</button></div>`
+      + (d.items?.length ? cards(d.items) : '<div class="center">No videos found yet.</div>');
+  } catch (err) {
+    view.innerHTML = `<div class="center"><h2>Could not load Home</h2><button class="btn" onclick="renderHome()">Try again</button></div>`;
+  }
+}
+
+// ----- Home -----
+async function renderHome(refresh) {
+  homeDirty = false;
+  if (!me.signedIn) return renderFollowed();
+  view.innerHTML = '<div class="spinner"></div>';
+  try {
+    const d = await api('/api/home' + (refresh ? '?refresh=1' : ''));
+    if (tab !== 'home') return;
+    if (!d.signedIn) { me = { signedIn:false, configured:true }; updateAvatar(); return renderHome(); }
+    view.innerHTML = d.items.length
+      ? `<div style="display:flex;justify-content:space-between;align-items:center;margin:0 2px 12px">
+           <span class="sub">Latest from ${d.channels} subscriptions</span>
+           <button class="btn ghost" style="padding:6px 14px" onclick="renderHome(true)">Refresh</button></div>` + cards(d.items)
+      : '<div class="center"><h2>Nothing here yet</h2>Subscribe to some channels on YouTube and they will show up here.</div>';
+  } catch (err) {
+    view.innerHTML = `<div class="center"><h2>Could not load Home</h2>${esc(err.message)}<br>
+      <button class="btn" onclick="renderHome(true)">Try again</button></div>`;
+  }
+}
+
+// ----- Search -----
+function renderSearch() {
+  view.innerHTML = `<form class="searchbar" id="sform" autocomplete="off">
+      <input id="q" type="search" enterkeyhint="search" placeholder="Search YouTube" value="${esc(lastQuery)}">
+      <div class="suggest" id="sugg" hidden></div></form><div id="results"></div>`;
+  const q = $('#q'), sugg = $('#sugg');
+  $('#sform').onsubmit = e => { e.preventDefault(); runSearch(q.value); };
+  q.oninput = () => { clearTimeout(suggestTimer); suggestTimer = setTimeout(async () => {
+    const val = q.value.trim(); if (!val) { sugg.hidden = true; return; }
+    const list = await api('/api/suggest?q=' + encodeURIComponent(val)).catch(() => []);
+    if (q.value.trim() !== val || !list.length || document.activeElement !== q) { sugg.hidden = true; return; }
+    sugg.innerHTML = list.map(s => `<div>${esc(s)}</div>`).join(''); sugg.hidden = false;
+  }, 200); };
+  sugg.onclick = e => { const d = e.target.closest('div div'); if (d) { q.value = d.textContent; runSearch(q.value); } };
+  if (searchResults) $('#results').innerHTML = cards(searchResults);
+  else if (!lastQuery) setTimeout(() => q.focus(), 50);
+}
+
+let suggestTimer;
+async function runSearch(query) {
+  query = query.trim(); if (!query) return;
+  clearTimeout(suggestTimer);
+  $('#sugg').hidden = true; $('#q').blur();
+  lastQuery = query; sessionStorage.setItem('q', query);
+  const res = $('#results'); res.innerHTML = '<div class="spinner"></div>';
+  try {
+    const d = await api('/api/search?q=' + encodeURIComponent(query));
+    if (lastQuery !== query || tab !== 'search') return;
+    searchResults = d.items;
+    res.innerHTML = d.items.length ? cards(d.items) : '<div class="center">No results.</div>';
+  } catch (err) { res.innerHTML = `<div class="center">${esc(err.message)}</div>`; }
+}
+
+// ----- Player (ad-free: the stream comes through our own server) -----
+let hls = null, playToken = 0;
+function loadHlsJs() {
+  return window.Hls ? Promise.resolve() : new Promise((ok, bad) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js'; s.onload = ok; s.onerror = bad;
+    document.head.appendChild(s);
+  });
+}
+function stopVideo() {
+  playToken++;
+  if (hls) { hls.destroy(); hls = null; }
+  const v = $('#frame video'); if (v) { v.pause(); v.removeAttribute('src'); v.load(); }
+  $('#frame').innerHTML = '';
+}
+async function play(id, title, channel) {
+  stopVideo();
+  const token = playToken;
+  $('#frame').innerHTML = '<div class="msg"><div class="spinner" style="margin:0"></div>Getting the video…</div>';
+  try {
+    const d = await api('/api/play?id=' + encodeURIComponent(id));
+    if (token !== playToken) return;
+    if (d.title) $('#pTitle').textContent = d.title;
+    if (d.channelId) { current = { channel: d.channel, channelId: d.channelId }; $('#pSub').textContent = d.channel; updateFollowBtn(); }
+    $('#frame').innerHTML = '<video controls playsinline autoplay preload="auto"></video>';
+    const v = $('#frame video');
+    const appleNative = (navigator.vendor || '').includes('Apple') && v.canPlayType('application/vnd.apple.mpegurl');
+    if (d.kind === 'hls' && !appleNative) {
+      await loadHlsJs();  // Chrome, Firefox, etc. iPhone/Safari play HLS natively
+      if (token !== playToken) return;
+      hls = new Hls(); hls.loadSource(d.src); hls.attachMedia(v);
+    } else {
+      v.src = d.src;
+    }
+    v.play().catch(() => {});  // iOS may wait for a tap on play
+  } catch (err) {
+    if (token !== playToken) return;
+    $('#frame').innerHTML = `<div class="msg">${esc(err.message)}
+      <button class="btn" onclick="play('${esc(id)}', $('#pTitle').textContent, $('#pSub').textContent)">Try again</button></div>`;
+  }
+}
+function showPlayer(id, title, channel, channelId) {
+  $('#pTitle').textContent = title || '';
+  $('#pSub').textContent = channel || '';
+  current = { channel: channel || '', channelId: channelId || '' }; updateFollowBtn();
+  $('#pLink').href = 'https://www.youtube.com/watch?v=' + encodeURIComponent(id);
+  $('#player').classList.add('open');
+  history.pushState({ player:true }, '');
+  play(id, title, channel);
+}
+function closePlayer(fromPop) {
+  if (!$('#player').classList.contains('open')) return;
+  $('#player').classList.remove('open'); stopVideo();
+  if (!fromPop && history.state?.player) history.back();
+  if (homeDirty && tab === 'home') renderHome();
+}
+addEventListener('popstate', () => closePlayer(true));
+
+// ----- Account -----
+function updateAvatar() {
+  const b = $('#avatarBtn');
+  b.hidden = !me.signedIn;
+  $('#signinBtn').hidden = me.signedIn || !me.configured;
+  b.innerHTML = me.picture ? `<img class="avatar" src="${esc(me.picture)}" referrerpolicy="no-referrer" alt="">` : '';
+}
+$('#avatarBtn').onclick = () => {
+  const m = $('#menu');
+  if (!m.hidden) { m.hidden = true; return; }
+  m.innerHTML = `<div><b>${esc(me.name)}</b></div><div class="sub">Signed in with Google</div>
+    <button class="btn ghost" style="width:100%" onclick="logout()">Sign out</button>`;
+  m.hidden = false;
+};
+document.addEventListener('click', e => { if (!e.target.closest('#menu,#avatarBtn')) $('#menu').hidden = true; });
+async function logout() {
+  await fetch('/auth/logout', { method:'POST', credentials:'same-origin' });
+  me = { signedIn:false, configured:true }; $('#menu').hidden = true; updateAvatar(); go('home');
+}
+
+function go(t) {
+  tab = t;
+  $('#tabHome').classList.toggle('on', t === 'home');
+  $('#tabSearch').classList.toggle('on', t === 'search');
+  scrollTo(0, 0);
+  t === 'home' ? renderHome() : renderSearch();
+}
+
+(async () => {
+  view.innerHTML = '<div class="spinner"></div>';
+  me = await api('/api/me').catch(() => ({ signedIn:false }));
+  updateAvatar();
+  if (location.search.includes('login=failed')) alert('Sign-in did not finish. Please try again.');
+  if (location.search) history.replaceState(null, '', '/');
+  go('home');
+})();
+</script>
+</body>
+</html>
