@@ -259,12 +259,26 @@ function stopVideo() {
   const v = $('#frame video'); if (v) { v.pause(); v.removeAttribute('src'); v.load(); }
   $('#frame').innerHTML = '';
 }
+async function getStream(id, token) {
+  let err;
+  for (let i = 0; i < 3; i++) {  // a retry can land on another server that YouTube isn't blocking
+    try { return await api('/api/play?id=' + encodeURIComponent(id) + (i ? '&try=' + i : '')); }
+    catch (e) { err = e; if (token !== playToken || !/bot/i.test(e.message)) break;
+      $('#frame .msg span').textContent = 'YouTube is being difficult, trying again…'; }
+  }
+  throw err;
+}
+function playEmbed(id) {  // fallback: YouTube's own player, which may show ads
+  stopVideo();
+  $('#frame').innerHTML = `<iframe style="width:100%;height:100%;border:0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen
+    src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&playsinline=1&rel=0"></iframe>`;
+}
 async function play(id, title, channel) {
   stopVideo();
   const token = playToken;
-  $('#frame').innerHTML = '<div class="msg"><div class="spinner" style="margin:0"></div>Getting the video…</div>';
+  $('#frame').innerHTML = '<div class="msg"><div class="spinner" style="margin:0"></div><span>Getting the video…</span></div>';
   try {
-    const d = await api('/api/play?id=' + encodeURIComponent(id));
+    const d = await getStream(id, token);
     if (token !== playToken) return;
     if (d.title) $('#pTitle').textContent = d.title;
     if (d.channelId) { current = { channel: d.channel, channelId: d.channelId }; $('#pSub').textContent = d.channel; updateFollowBtn(); }
@@ -281,8 +295,12 @@ async function play(id, title, channel) {
     v.play().catch(() => {});  // iOS may wait for a tap on play
   } catch (err) {
     if (token !== playToken) return;
-    $('#frame').innerHTML = `<div class="msg">${esc(err.message)}
-      <button class="btn" onclick="play('${esc(id)}', $('#pTitle').textContent, $('#pSub').textContent)">Try again</button></div>`;
+    const blocked = /bot/i.test(err.message);
+    $('#frame').innerHTML = `<div class="msg">${blocked ? 'YouTube is blocking ad-free playback of this video right now.' : esc(err.message)}
+      <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
+        <button class="btn ghost" onclick="play('${esc(id)}')">Try again</button>
+        <button class="btn" onclick="playEmbed('${esc(id)}')">Play with YouTube player</button></div>
+      ${blocked ? '<small>The YouTube player may show ads.</small>' : ''}</div>`;
   }
 }
 function showPlayer(id, title, channel, channelId) {

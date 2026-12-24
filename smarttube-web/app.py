@@ -323,14 +323,29 @@ def relay_url(url):
     return "/relay?" + urllib.parse.urlencode({"u": url, "s": sign(url)})
 
 
+CLIENT_ORDER = [["web_safari", "default"], ["tv_simply"], ["android_vr"], ["mweb"]]
+
+
 def stream_info(vid):
     def find():
-        opts = {"quiet": True, "no_warnings": True, "skip_download": True, "noplaylist": True,
-                "extractor_args": {"youtube": {"player_client": ["web_safari", "default"]}}}
-        if os.path.exists(os.path.join(HERE, "cookies.txt")):
-            opts["cookiefile"] = os.path.join(HERE, "cookies.txt")
-        with yt_dlp.YoutubeDL(opts) as ydl:
-            info = ydl.extract_info("https://www.youtube.com/watch?v=" + vid, download=False)
+        info, last = None, None
+        for clients in CLIENT_ORDER:  # YouTube often blocks one client type but not another
+            opts = {"quiet": True, "no_warnings": True, "skip_download": True, "noplaylist": True,
+                    "extractor_args": {"youtube": {"player_client": clients}}}
+            if os.path.exists(os.path.join(HERE, "cookies.txt")):
+                opts["cookiefile"] = os.path.join(HERE, "cookies.txt")
+            try:
+                with yt_dlp.YoutubeDL(opts) as ydl:
+                    info = ydl.extract_info("https://www.youtube.com/watch?v=" + vid, download=False)
+                if info.get("formats"):
+                    break
+            except Exception as exc:
+                last, info = exc, None
+                text = str(exc)
+                if not ("bot" in text or "formats" in text or "DRM" in text):
+                    raise  # private, removed, age-restricted...: another client won't help
+        if not info:
+            raise last or RuntimeError("No playable stream found for this video.")
         formats = info.get("formats") or []
         hls = [f for f in formats if (f.get("protocol") or "").startswith("m3u8") and f.get("manifest_url")]
         muxed = [f for f in formats if f.get("protocol") == "https" and f.get("ext") == "mp4"
@@ -347,12 +362,22 @@ def stream_info(vid):
     return cached(("v", vid), 60 * 60, find)
 
 
+MAX_HEIGHT = int(os.environ.get("MAX_HEIGHT", 1080))
+
+
 def rewrite_playlist(text, base):
     def absolute(u):
         return urllib.parse.urljoin(base, u)
 
-    out = []
+    out, skip_next = [], False
     for line in text.splitlines():
+        if skip_next and line.strip() and not line.startswith("#"):
+            skip_next = False  # the address of a variant we dropped
+            continue
+        res = re.search(r"RESOLUTION=\d+x(\d+)", line) if line.startswith("#EXT-X-STREAM-INF") else None
+        if res and int(res.group(1)) > MAX_HEIGHT:
+            skip_next = True  # above 1080p: wastes data on a phone
+            continue
         if line.startswith("#"):
             line = re.sub(r'URI="([^"]+)"', lambda m: f'URI="{relay_url(absolute(m.group(1)))}"', line)
         elif line.strip():
