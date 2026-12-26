@@ -51,7 +51,7 @@ def load_env_file():
 def secret_key():
     if os.environ.get("SECRET_KEY"):
         return os.environ["SECRET_KEY"]
-    for folder in (HERE, "/tmp"):  # kept so you stay signed in across restarts
+    for folder in (os.environ.get("DATA_DIR") or HERE, "/tmp"):  # kept so you stay signed in across restarts
         path = os.path.join(folder, "smarttube-secret.key" if folder == "/tmp" else "secret.key")
         try:
             if not os.path.exists(path):
@@ -319,21 +319,30 @@ def sign(url):
     return hmac.new(SIGN_KEY, url.encode(), hashlib.sha256).hexdigest()[:32]
 
 
+def prefix():
+    """Home Assistant serves add-on panels under /api/hassio_ingress/<token>/ and says so in this header."""
+    return request.headers.get("X-Ingress-Path", "").rstrip("/")
+
+
 def relay_url(url):
-    return "/relay?" + urllib.parse.urlencode({"u": url, "s": sign(url)})
+    return prefix() + "/relay?" + urllib.parse.urlencode({"u": url, "s": sign(url)})
 
 
+COOKIES = os.path.join(os.environ.get("DATA_DIR") or HERE, "cookies.txt")
+PERMANENT = ("private video", "video unavailable", "has been removed", "terminated", "members-only",
+             "join this channel", "copyright", "not available in your country", "live event will begin",
+             "premieres in")
 CLIENT_ORDER = [["web_safari", "default"], ["tv_simply"], ["android_vr"], ["mweb"]]
 
 
 def stream_info(vid):
     def find():
-        info, last = None, None
+        info, last, bot_error = None, None, None
         for clients in CLIENT_ORDER:  # YouTube often blocks one client type but not another
             opts = {"quiet": True, "no_warnings": True, "skip_download": True, "noplaylist": True,
                     "extractor_args": {"youtube": {"player_client": clients}}}
-            if os.path.exists(os.path.join(HERE, "cookies.txt")):
-                opts["cookiefile"] = os.path.join(HERE, "cookies.txt")
+            if os.path.exists(COOKIES):
+                opts["cookiefile"] = COOKIES
             try:
                 with yt_dlp.YoutubeDL(opts) as ydl:
                     info = ydl.extract_info("https://www.youtube.com/watch?v=" + vid, download=False)
@@ -341,11 +350,13 @@ def stream_info(vid):
                     break
             except Exception as exc:
                 last, info = exc, None
-                text = str(exc)
-                if not ("bot" in text or "formats" in text or "DRM" in text):
-                    raise  # private, removed, age-restricted...: another client won't help
+                if "bot" in str(exc):
+                    bot_error = exc
+                text = str(exc).lower()
+                if any(w in text for w in PERMANENT):
+                    raise  # another client won't help with these
         if not info:
-            raise last or RuntimeError("No playable stream found for this video.")
+            raise (bot_error or last or RuntimeError("No playable stream found for this video."))
         formats = info.get("formats") or []
         hls = [f for f in formats if (f.get("protocol") or "").startswith("m3u8") and f.get("manifest_url")]
         muxed = [f for f in formats if f.get("protocol") == "https" and f.get("ext") == "mp4"
@@ -391,6 +402,9 @@ def api_play():
     vid = request.args.get("id", "")
     if not ID_RE.match(vid):
         return jsonify({"error": "Bad video id"}), 400
+    if request.args.get("fresh"):
+        with _cache_lock:
+            _cache.pop(("v", vid), None)
     try:
         info = stream_info(vid)
     except Exception as exc:
@@ -399,7 +413,7 @@ def api_play():
             msg = ("YouTube asked this computer to prove it is not a bot. Wait a while and try again, "
                    "or see README.md (cookies.txt).")
         return jsonify({"error": re.sub(r"^ERROR: (\[[^]]+\] )*", "", msg)[:300]}), 502
-    src = f"/stream/{vid}.m3u8" if info["kind"] == "hls" else relay_url(info["url"])
+    src = f"{prefix()}/stream/{vid}.m3u8" if info["kind"] == "hls" else relay_url(info["url"])
     return jsonify({"kind": info["kind"], "src": src, "title": info["title"],
                     "channel": info["channel"], "channelId": info["channelId"]})
 

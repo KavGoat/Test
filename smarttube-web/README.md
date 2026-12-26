@@ -14,7 +14,22 @@ YouTube blocks ad-free players that run on cloud servers (Vercel, AWS, etc.): it
 computer at your home and your iPhone opens it. That is the same reason SmartTube runs on
 the TV itself.
 
-## Start it
+## Easiest: as a Home Assistant add-on
+
+If you have Home Assistant (Home Assistant OS or Supervised), it runs there, always on:
+
+1. In Home Assistant go to **Settings → Add-ons → Add-on Store**.
+2. Top-right **⋮ → Repositories**, paste
+   `https://github.com/kavgoat/test#claude/cool-fermi-pciw05` and tap **Add**.
+3. Find **SmartTube Web** in the store (refresh the page if it isn't there yet), tap **Install**,
+   then **Start**. Turn on **Show in sidebar**.
+4. Open **SmartTube** from the sidebar: it works anywhere you can open Home Assistant
+   (the Home Assistant iPhone app, Nabu Casa, Tailscale). On home Wi-Fi you can also open
+   `http://<home-assistant-ip>:8000` in Safari and **Add to Home Screen**.
+
+It updates yt-dlp each time the add-on starts, so if videos stop playing, restart it.
+
+## Or on a computer
 
 You need Python 3.10 or newer ([python.org](https://www.python.org/downloads/); on Windows tick
 "Add python.exe to PATH" when installing).
